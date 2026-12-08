@@ -197,7 +197,6 @@ private fun SiobiMirorApp(
         if (!text.isNullOrEmpty()) {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("siobi miror", text))
-            Toast.makeText(context, "Clipboard dari laptop diterima", Toast.LENGTH_SHORT).show()
             viewModel.clearRemoteClipboard()
         }
     }

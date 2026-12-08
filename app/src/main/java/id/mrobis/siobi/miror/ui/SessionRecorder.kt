@@ -89,13 +89,11 @@ class SessionRecorder(private val context: Context) {
             }
             val inputIndex = encoder.dequeueInputBuffer(10_000)
             if (inputIndex >= 0) {
-                val inputBuffer = encoder.getInputBuffer(inputIndex)
-                if (inputBuffer != null) {
-                    fillYuv420(scaled, inputBuffer)
+                val image = encoder.getInputImage(inputIndex)
+                if (image != null) {
+                    fillYuv420Image(scaled, image)
                     val ptsUs = (System.nanoTime() - startNs) / 1_000
-                    encoder.queueInputBuffer(
-                        inputIndex, 0, width * height * 3 / 2, ptsUs, 0
-                    )
+                    encoder.queueInputBuffer(inputIndex, 0, 0, ptsUs, 0)
                 }
             }
             if (scaled !== bitmap) scaled.recycle()
@@ -162,13 +160,18 @@ class SessionRecorder(private val context: Context) {
         }
     }
 
-    private fun fillYuv420(bitmap: Bitmap, buffer: ByteBuffer) {
-        buffer.clear()
+    private fun fillYuv420Image(bitmap: Bitmap, image: android.media.Image) {
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        val yPlane = ByteArray(width * height)
-        val uPlane = ByteArray(width * height / 4)
-        val vPlane = ByteArray(width * height / 4)
+        val planes = image.planes
+        val yBuffer = planes[0].buffer
+        val uBuffer = planes[1].buffer
+        val vBuffer = planes[2].buffer
+        val yRowStride = planes[0].rowStride
+        val uRowStride = planes[1].rowStride
+        val vRowStride = planes[2].rowStride
+        val uPixelStride = planes[1].pixelStride
+        val vPixelStride = planes[2].pixelStride
         for (y in 0 until height) {
             for (x in 0 until width) {
                 val pixel = pixels[y * width + x]
@@ -176,19 +179,21 @@ class SessionRecorder(private val context: Context) {
                 val g = (pixel shr 8) and 0xFF
                 val b = pixel and 0xFF
                 val yValue = ((66 * r + 129 * g + 25 * b + 128) shr 8) + 16
-                yPlane[y * width + x] = yValue.coerceIn(0, 255).toByte()
+                yBuffer.put(y * yRowStride + x, yValue.coerceIn(0, 255).toByte())
                 if (x % 2 == 0 && y % 2 == 0) {
                     val uValue = ((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128
                     val vValue = ((112 * r - 94 * g - 18 * b + 128) shr 8) + 128
-                    val uvIndex = (y / 2) * (width / 2) + (x / 2)
-                    uPlane[uvIndex] = uValue.coerceIn(0, 255).toByte()
-                    vPlane[uvIndex] = vValue.coerceIn(0, 255).toByte()
+                    uBuffer.put(
+                        (y / 2) * uRowStride + (x / 2) * uPixelStride,
+                        uValue.coerceIn(0, 255).toByte()
+                    )
+                    vBuffer.put(
+                        (y / 2) * vRowStride + (x / 2) * vPixelStride,
+                        vValue.coerceIn(0, 255).toByte()
+                    )
                 }
             }
         }
-        buffer.put(yPlane)
-        buffer.put(uPlane)
-        buffer.put(vPlane)
     }
 
     private fun releaseQuietly() {
