@@ -41,6 +41,8 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Mouse
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.PanTool
@@ -160,7 +162,12 @@ fun MirrorScreen(
     onToggleViewOnly: () -> Unit = {},
     onSendClipboard: () -> Unit = {},
     onShortcut: (List<Int>) -> Unit = {},
-    onScreenshot: () -> Unit = {}
+    onScreenshot: () -> Unit = {},
+    qualityMode: Int = 1,
+    onCycleQuality: () -> Unit = {},
+    isRecording: Boolean = false,
+    onToggleRecording: () -> Unit = {},
+    statsFps: Int = 0
 ) {
     var showTopBar by remember { mutableStateOf(true) }
     var showSpecialKeys by remember { mutableStateOf(true) }
@@ -863,6 +870,11 @@ fun MirrorScreen(
                 onSendClipboard = onSendClipboard,
                 onShortcut = onShortcut,
                 onScreenshot = onScreenshot,
+                qualityMode = qualityMode,
+                onCycleQuality = onCycleQuality,
+                isRecording = isRecording,
+                onToggleRecording = onToggleRecording,
+                statsFps = statsFps,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -1180,6 +1192,11 @@ private fun MirrorTopBar(
     onSendClipboard: () -> Unit = {},
     onShortcut: (List<Int>) -> Unit = {},
     onScreenshot: () -> Unit = {},
+    qualityMode: Int = 1,
+    onCycleQuality: () -> Unit = {},
+    isRecording: Boolean = false,
+    onToggleRecording: () -> Unit = {},
+    statsFps: Int = 0,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -1369,6 +1386,30 @@ private fun MirrorTopBar(
                     highlighted = false,
                     onClick = onScreenshot,
                     icon = Icons.Rounded.PhotoCamera
+                )
+
+                CompactToolbarChip(
+                    label = when (qualityMode) {
+                        0 -> "Jernih"
+                        2 -> "Hemat"
+                        else -> "Seimbang"
+                    },
+                    highlighted = qualityMode != 1,
+                    onClick = onCycleQuality,
+                    icon = Icons.Rounded.HighQuality
+                )
+
+                CompactToolbarChip(
+                    label = if (isRecording) "Stop Rekam" else "Rekam",
+                    highlighted = isRecording,
+                    onClick = onToggleRecording,
+                    icon = Icons.Rounded.FiberManualRecord
+                )
+
+                CompactToolbarChip(
+                    label = "$statsFps fps",
+                    highlighted = false,
+                    onClick = {}
                 )
 
                 CompactToolbarChip(

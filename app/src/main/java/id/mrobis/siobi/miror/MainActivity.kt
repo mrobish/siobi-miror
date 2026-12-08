@@ -7,7 +7,9 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,12 +51,17 @@ import id.mrobis.siobi.miror.update.AppUpdater
 import id.mrobis.siobi.miror.update.UpdateEvaluation
 
 class MainActivity : FragmentActivity() {
+
+    companion object {
+        const val EXTRA_CONNECT_HOST_ID = "connect_host_id"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             SiobiMirorTheme {
-                SiobiMirorApp()
+                SiobiMirorApp(connectHostId = intent?.getStringExtra(EXTRA_CONNECT_HOST_ID))
             }
         }
     }
@@ -84,7 +91,8 @@ private fun KeepScreenOnEffect(keepScreenOn: Boolean) {
 
 @Composable
 private fun SiobiMirorApp(
-    viewModel: MainViewModel = viewModel()
+    viewModel: MainViewModel = viewModel(),
+    connectHostId: String? = null
 ) {
     val screen by viewModel.screen.collectAsStateWithLifecycle()
     val hosts by viewModel.hosts.collectAsStateWithLifecycle()
@@ -102,6 +110,46 @@ private fun SiobiMirorApp(
     val viewOnly by viewModel.viewOnly.collectAsStateWithLifecycle()
     val remoteClipboard by viewModel.remoteClipboard.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val qualityMode by viewModel.qualityMode.collectAsStateWithLifecycle()
+    val statsFps by viewModel.statsFps.collectAsStateWithLifecycle()
+    val isRecording by viewModel.isRecording.collectAsStateWithLifecycle()
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(viewModel.exportHostsJson().toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(context, "Daftar host diekspor", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Ekspor gagal", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val text = context.contentResolver.openInputStream(uri)
+                    ?.bufferedReader(Charsets.UTF_8)?.readText().orEmpty()
+                viewModel.importHostsJson(text)
+            } catch (e: Exception) {
+                Toast.makeText(context, "Impor gagal", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    LaunchedEffect(connectHostId, hosts) {
+        if (connectHostId != null) {
+            val target = hosts.firstOrNull { it.id == connectHostId }
+            if (target != null && screen == AppScreen.HOST_LIST) {
+                viewModel.connectToHost(target)
+            }
+        }
+    }
     var showAppLockSettings by remember { mutableStateOf(false) }
     var unlocked by remember {
         mutableStateOf(!AppLockStore.isPinSet(context))
@@ -192,7 +240,11 @@ private fun SiobiMirorApp(
                 onCheckUpdate = { runUpdateCheck(manual = true) },
                 hostOnline = hostOnline,
                 onWakeHost = viewModel::wakeHost,
-                onOpenAppLock = { showAppLockSettings = true }
+                onOpenAppLock = { showAppLockSettings = true },
+                onTogglePin = viewModel::togglePin,
+                onWakeAndConnect = viewModel::wakeAndConnect,
+                onExportHosts = { exportLauncher.launch("siobi-miror-hosts.json") },
+                onImportHosts = { importLauncher.launch(arrayOf("application/json", "text/plain")) }
             )
         }
 
@@ -275,7 +327,12 @@ private fun SiobiMirorApp(
                             }
                         }
                     }
-                }
+                },
+                qualityMode = qualityMode,
+                onCycleQuality = viewModel::cycleQualityMode,
+                isRecording = isRecording,
+                onToggleRecording = viewModel::toggleRecording,
+                statsFps = statsFps
             )
         }
     }

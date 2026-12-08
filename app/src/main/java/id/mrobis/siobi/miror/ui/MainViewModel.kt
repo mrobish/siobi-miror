@@ -128,6 +128,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var userWantsDisconnect = false
     private var reconnectAttempts = 0
 
+    /** Kualitas gambar: 0 jernih, 1 seimbang, 2 hemat data. */
+    private val _qualityMode = MutableStateFlow(prefs.getInt(KEY_QUALITY_MODE, 1))
+    val qualityMode: StateFlow<Int> = _qualityMode.asStateFlow()
+
+    /** Statistik koneksi: frame per detik. */
+    private val _statsFps = MutableStateFlow(0)
+    val statsFps: StateFlow<Int> = _statsFps.asStateFlow()
+
+    private val _isRecording = MutableStateFlow(false)
+    val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+    private val recorder = SessionRecorder(application)
+    private var recordJob: Job? = null
+
     private val bitmapLock = Any()
     private var pixelScratch = IntArray(0)
     private var bufferA: Bitmap? = null
@@ -198,6 +212,114 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun startStats() {
+        viewModelScope.launch {
+            var lastFrames = 0L
+            while (isActive) {
+                delay(1_000)
+                val frames = rfbClient.framesReceived
+                _statsFps.value = (frames - lastFrames).toInt().coerceAtLeast(0)
+                lastFrames = frames
+            }
+        }
+    }
+
+    fun cycleQualityMode() {
+        val next = (_qualityMode.value + 1) % 3
+        _qualityMode.value = next
+        prefs.edit().putInt(KEY_QUALITY_MODE, next).apply()
+        _notice.value = when (next) {
+            0 -> "Kualitas Jernih. Berlaku pada koneksi berikutnya."
+            2 -> "Kualitas Hemat data. Berlaku pada koneksi berikutnya."
+            else -> "Kualitas Seimbang. Berlaku pada koneksi berikutnya."
+        }
+    }
+
+    fun toggleRecording() {
+        if (_isRecording.value) {
+            recordJob?.cancel()
+            recordJob = null
+            viewModelScope.launch(Dispatchers.IO) {
+                val saved = recorder.stop()
+                withContext(Dispatchers.Main) {
+                    _isRecording.value = false
+                    _notice.value = if (saved) {
+                        "Rekaman tersimpan di Movies/siobi miror."
+                    } else {
+                        "Rekaman gagal disimpan."
+                    }
+                }
+            }
+            return
+        }
+        val frame = _frameState.value
+        if (frame.bitmap == null) {
+            _notice.value = "Belum ada gambar layar untuk direkam."
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val started = recorder.start(frame.width, frame.height)
+            withContext(Dispatchers.Main) {
+                if (!started) {
+                    _notice.value = "Rekaman gagal dimulai."
+                    return@withContext
+                }
+                _isRecording.value = true
+                _notice.value = "Merekam sesi..."
+                recordJob = viewModelScope.launch(Dispatchers.IO) {
+                    while (isActive) {
+                        val bitmap = _frameState.value.bitmap
+                        if (bitmap != null) recorder.writeFrame(bitmap)
+                        delay(100)
+                    }
+                }
+            }
+        }
+    }
+
+    fun togglePin(host: HostProfile) {
+        repository.saveHost(host.copy(pinned = !host.pinned), null, false)
+    }
+
+    fun exportHostsJson(): String = repository.exportHostsJson()
+
+    fun importHostsJson(text: String) {
+        try {
+            val added = repository.importHostsJson(text)
+            _notice.value = if (added > 0) {
+                "$added host berhasil diimpor."
+            } else {
+                "Tidak ada host baru yang diimpor."
+            }
+        } catch (e: Exception) {
+            _notice.value = "Berkas impor tidak valid."
+        }
+    }
+
+    fun wakeAndConnect(host: HostProfile) {
+        if (host.macAddress.isBlank()) {
+            _notice.value = "Isi alamat MAC host dulu lewat Ubah Host."
+            return
+        }
+        viewModelScope.launch {
+            val sent = withContext(Dispatchers.IO) { WakeOnLan.send(host.macAddress) }
+            if (!sent) {
+                _notice.value = "Paket bangun gagal terkirim."
+                return@launch
+            }
+            _notice.value = "Membangunkan ${host.name}, menunggu siap..."
+            repeat(20) {
+                delay(3_000)
+                val online = withContext(Dispatchers.IO) { probeHost(host.address, host.port) }
+                if (online) {
+                    connectToHost(host)
+                    return@launch
+                }
+            }
+            _notice.value = "${host.name} belum siap setelah 60 detik."
+        }
+    }
+
     fun wakeHost(host: HostProfile) {
         if (host.macAddress.isBlank()) {
             _notice.value = "Isi alamat MAC host dulu lewat Ubah Host untuk Wake-on-LAN."
@@ -253,6 +375,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         startHostOnlinePolling()
         startAutoReconnect()
+        startStats()
     }
 
 
@@ -427,7 +550,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 port = host.port,
                 password = password,
                 sharedSession = true,
-                enableZrle = true
+                enableZrle = true,
+                qualityMode = _qualityMode.value
             )
         )
     }
@@ -444,6 +568,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnectAndExitMirror() {
+        if (_isRecording.value) toggleRecording()
         disconnectSession()
         clearFrameAndCursorState()
         _activeHost.value = null
@@ -663,5 +788,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val PREFS_NAME = "siobi_miror_prefs"
         private const val KEY_MIRROR_INTRO_SEEN = "mirror_intro_seen"
+        private const val KEY_QUALITY_MODE = "quality_mode"
     }
 }

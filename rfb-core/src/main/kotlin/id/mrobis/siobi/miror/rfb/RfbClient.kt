@@ -43,6 +43,11 @@ class RfbClient(
 ) {
     val framebuffer = RfbFramebuffer()
 
+    /** Jumlah pembaruan frame diterima, untuk statistik koneksi. */
+    @Volatile
+    var framesReceived: Long = 0L
+        private set
+
     private val _state = MutableStateFlow<RfbConnectionState>(RfbConnectionState.Disconnected)
     val state: StateFlow<RfbConnectionState> = _state.asStateFlow()
 
@@ -208,7 +213,7 @@ class RfbClient(
 
             // Minta format piksel 32bpp RGB888 little-endian standar
             val targetPixelFormat = PixelFormat.RGB888_32BPP_LE
-            val encodings = if (config.enableZrle) {
+            val baseEncodings = if (config.enableZrle) {
                 intArrayOf(
                     RfbEncoding.COPY_RECT,
                     RfbEncoding.ZRLE,
@@ -224,6 +229,13 @@ class RfbClient(
                     RfbEncoding.CURSOR
                 )
             }
+            // Pseudo-encoding tingkat kompresi: -256 (level 0) sampai -247 (level 9).
+            val compressionPseudo = when (config.qualityMode) {
+                0 -> -254 // level 2, jernih
+                2 -> -247 // level 9, hemat data
+                else -> -250 // level 6, seimbang
+            }
+            val encodings = baseEncodings + compressionPseudo
 
             synchronized(writeLock) {
                 RfbProtocolCodec.writeSetPixelFormat(out, targetPixelFormat)
@@ -270,6 +282,7 @@ class RfbClient(
                             _cursorShape.value = event.cursorShape
                             onCursorUpdated(event.cursorShape)
                         }
+                        framesReceived++
                         onFrameUpdated()
                         val w = framebuffer.width
                         val h = framebuffer.height

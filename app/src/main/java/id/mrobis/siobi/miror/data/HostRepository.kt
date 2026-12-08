@@ -51,8 +51,9 @@ class HostRepository(
         } else {
             current.add(updated)
         }
-        persistToDisk(current)
-        _hosts.value = current
+        val sorted = current.sortedByDescending { it.pinned }
+        persistToDisk(sorted)
+        _hosts.value = sorted
         return updated
     }
 
@@ -64,6 +65,55 @@ class HostRepository(
     }
 
     fun getPassword(hostId: String): String? = vault.getPassword(hostId)
+
+    /** Ekspor daftar host sebagai JSON, tanpa kata sandi. */
+    fun exportHostsJson(): String {
+        val arr = JSONArray()
+        for (host in _hosts.value) {
+            arr.put(JSONObject().apply {
+                put("name", host.name)
+                put("address", host.address)
+                put("port", host.port)
+                put("osType", host.osType.name)
+                put("notes", host.notes)
+                put("macAddress", host.macAddress)
+                put("pinned", host.pinned)
+            })
+        }
+        return arr.toString(2)
+    }
+
+    /** Impor daftar host dari JSON ekspor. Mengembalikan jumlah host baru. */
+    fun importHostsJson(text: String): Int {
+        val arr = JSONArray(text)
+        var added = 0
+        val current = _hosts.value.toMutableList()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val name = obj.optString("name", "").trim()
+            val address = obj.optString("address", "").trim()
+            if (name.isEmpty() || address.isEmpty()) continue
+            if (current.any { it.address == address && it.port == obj.optInt("port", 5900) }) continue
+            current.add(
+                HostProfile(
+                    name = name,
+                    address = address,
+                    port = obj.optInt("port", HostProfile.DEFAULT_VNC_PORT).coerceIn(1, 65535),
+                    osType = HostOsType.fromNameOrDefault(obj.optString("osType", null)),
+                    notes = obj.optString("notes", ""),
+                    macAddress = obj.optString("macAddress", ""),
+                    pinned = obj.optBoolean("pinned", false)
+                )
+            )
+            added++
+        }
+        if (added > 0) {
+            val sorted = current.sortedByDescending { it.pinned }
+            persistToDisk(sorted)
+            _hosts.value = sorted
+        }
+        return added
+    }
 
     private fun loadFromDisk(): List<HostProfile> {
         if (!hostsFile.exists()) return emptyList()
@@ -83,6 +133,7 @@ class HostRepository(
                             osType = HostOsType.fromNameOrDefault(obj.optString("osType", null)),
                             notes = obj.optString("notes", ""),
                             macAddress = obj.optString("macAddress", ""),
+                            pinned = obj.optBoolean("pinned", false),
                             hasSavedPassword = vault.hasPassword(id)
                         )
                     )
@@ -104,6 +155,7 @@ class HostRepository(
                 put("osType", host.osType.name)
                 put("notes", host.notes)
                 put("macAddress", host.macAddress)
+                put("pinned", host.pinned)
             }
             arr.put(obj)
         }

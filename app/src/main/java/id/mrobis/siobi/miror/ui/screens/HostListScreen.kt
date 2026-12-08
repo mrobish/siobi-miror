@@ -33,7 +33,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Monitor
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LockOpen
@@ -94,7 +97,11 @@ fun HostListScreen(
     onCheckUpdate: () -> Unit = {},
     hostOnline: Map<String, Boolean> = emptyMap(),
     onWakeHost: (HostProfile) -> Unit = {},
-    onOpenAppLock: () -> Unit = {}
+    onOpenAppLock: () -> Unit = {},
+    onTogglePin: (HostProfile) -> Unit = {},
+    onWakeAndConnect: (HostProfile) -> Unit = {},
+    onExportHosts: () -> Unit = {},
+    onImportHosts: () -> Unit = {}
 ) {
     var showEditor by remember { mutableStateOf(false) }
     var editingHost by remember { mutableStateOf<HostProfile?>(null) }
@@ -167,6 +174,18 @@ fun HostListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onExportHosts) {
+                        Icon(
+                            imageVector = Icons.Rounded.FileUpload,
+                            contentDescription = "Ekspor daftar host"
+                        )
+                    }
+                    IconButton(onClick = onImportHosts) {
+                        Icon(
+                            imageVector = Icons.Rounded.FileDownload,
+                            contentDescription = "Impor daftar host"
+                        )
+                    }
                     IconButton(onClick = onOpenAppLock) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
@@ -241,7 +260,9 @@ fun HostListScreen(
                                 onEdit = { openEditHostEditor(host) },
                                 onDelete = { hostPendingDelete = host },
                                 online = hostOnline[host.id],
-                                onWake = { onWakeHost(host) }
+                                onWake = { onWakeHost(host) },
+                                onTogglePin = { onTogglePin(host) },
+                                onWakeAndConnect = { onWakeAndConnect(host) }
                             )
                         }
                     }
@@ -284,7 +305,9 @@ fun HostListScreen(
                             onEdit = { openEditHostEditor(host) },
                             onDelete = { hostPendingDelete = host },
                             online = hostOnline[host.id],
-                            onWake = { onWakeHost(host) }
+                            onWake = { onWakeHost(host) },
+                            onTogglePin = { onTogglePin(host) },
+                            onWakeAndConnect = { onWakeAndConnect(host) }
                         )
                     }
                 }
@@ -521,7 +544,9 @@ private fun HostCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     online: Boolean? = null,
-    onWake: () -> Unit = {}
+    onWake: () -> Unit = {},
+    onTogglePin: () -> Unit = {},
+    onWakeAndConnect: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -625,6 +650,21 @@ private fun HostCard(
                         horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         IconButton(
+                            onClick = onTogglePin,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PushPin,
+                                contentDescription = if (host.pinned) "Lepas sematan" else "Sematkan host",
+                                modifier = Modifier.size(20.dp),
+                                tint = if (host.pinned) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        IconButton(
                             onClick = onEdit,
                             modifier = Modifier.size(40.dp)
                         ) {
@@ -706,7 +746,7 @@ private fun HostCard(
             // Tombol utama Sambung lebar penuh di bagian bawah kartu (tidak pernah terjepit)
             if (showQuickActions && host.macAddress.isNotBlank()) {
                 FilledTonalButton(
-                    onClick = onWake,
+                    onClick = onWakeAndConnect,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(44.dp),
@@ -718,7 +758,7 @@ private fun HostCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Bangunkan (Wake-on-LAN)", maxLines = 1, softWrap = false)
+                    Text("Bangunkan lalu Sambung", maxLines = 1, softWrap = false)
                 }
             }
 

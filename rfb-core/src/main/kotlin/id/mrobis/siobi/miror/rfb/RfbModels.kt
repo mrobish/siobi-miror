@@ -310,7 +310,9 @@ data class RfbConfig(
     val password: String? = null,
     val sharedSession: Boolean = true,
     val connectTimeoutMs: Int = 10_000,
-    val enableZrle: Boolean = true
+    val enableZrle: Boolean = true,
+    /** 0 jernih, 1 seimbang, 2 hemat data. */
+    val qualityMode: Int = 1
 ) {
     override fun toString(): String {
         return "RfbConfig(host='$host', port=$port, hasPassword=${!password.isNullOrEmpty()}, sharedSession=$sharedSession, enableZrle=$enableZrle)"

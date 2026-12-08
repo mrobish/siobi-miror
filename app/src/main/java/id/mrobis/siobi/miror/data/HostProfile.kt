@@ -27,6 +27,7 @@ data class HostProfile(
     val osType: HostOsType = HostOsType.LINUX_WAYLAND,
     val notes: String = "",
     val macAddress: String = "",
+    val pinned: Boolean = false,
     val hasSavedPassword: Boolean = false
 ) {
     companion object {
