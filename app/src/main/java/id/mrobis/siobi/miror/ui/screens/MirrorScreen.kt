@@ -853,6 +853,7 @@ fun MirrorScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             )
         } else {
             FilledTonalIconButton(
@@ -1165,7 +1166,9 @@ private fun MirrorTopBar(
 ) {
     Surface(
         modifier = modifier,
-        color = Color(0xDE12181C),
+        shape = RoundedCornerShape(22.dp),
+        shadowElevation = 12.dp,
+        color = Color(0xE6121E24),
         contentColor = Color.White
     ) {
         Column(
@@ -1240,7 +1243,7 @@ private fun MirrorTopBar(
                 // Pemilih Mode Gestur: Sentuh | Mouse | Gulir
                 Surface(
                     color = Color(0x26FFFFFF),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, Color(0x33FFFFFF))
                 ) {
                     Row(
