@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -80,7 +81,8 @@ fun HostListScreen(
     onOpenGuide: () -> Unit,
     onStartNetworkScan: () -> Unit,
     onCancelNetworkScan: () -> Unit,
-    onDismissNetworkScan: () -> Unit
+    onDismissNetworkScan: () -> Unit,
+    onCheckUpdate: () -> Unit = {}
 ) {
     var showEditor by remember { mutableStateOf(false) }
     var editingHost by remember { mutableStateOf<HostProfile?>(null) }
@@ -128,6 +130,12 @@ fun HostListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onCheckUpdate) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = "Cek pembaruan"
+                        )
+                    }
                     TextButton(onClick = onOpenGuide) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.HelpOutline,

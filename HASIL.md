@@ -188,3 +188,15 @@ Dijalankan dengan `./gradlew :rfb-core:test --rerun-tasks` memakai JDK 17 portab
    - Perilaku `FLAG_KEEP_SCREEN_ON`, deteksi IPv4 Wi-Fi lewat `ConnectivityManager`, pemindaian jaringan Wi-Fi nyata terhadap `wayvnc` di laptop Linux Wayland/Hyprland (RFB 3.8 + VNC Auth), tampilan overlay kursor `-239` / penanda lokal, dan sensasi gestur 3 mode (`Sentuh`, `Mouse`, `Gulir`) + scroll wheel perlu diuji langsung setelah APK v1.1.0 dipasang di tablet.
 
 TAHAP SELESAI
+
+
+---
+
+## Putaran 1.3.0 (8 Desember 2026)
+
+agy berhenti kuota 429 sebelum selesai; logika cek pembaruan murni karyanya
+(AppUpdateLogic, MinimalJsonParser, tes) dipakai, sisanya diselesaikan mandor:
+fullscreen immersive, UI cek pembaruan + unduh/pasang FileProvider, verifikasi
+digest SHA-256, build rilis minify/shrink/debuggable mati, signing config dari
+keystore.properties lokal ter-gitignore, versionCode 4 versionName 1.3.0.
+Build rilis bertanda tangan dan tes dijalankan di laptop siobi-x13.

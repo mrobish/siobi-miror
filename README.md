@@ -3,14 +3,14 @@
 Aplikasi Android VNC client pribadi milik Bos untuk menampilkan dan mengendalikan layar laptop **Windows** maupun **Linux** dari tablet Android melalui jaringan lokal (**LAN / Wi-Fi**) atau **Tailscale**.
 
 - **Nama aplikasi:** `siobi miror`
-- **Versi:** `1.2.0` (`versionCode = 3`)
+- **Versi:** `1.3.0` (`versionCode = 4`)
 - **Package / Application ID:** `id.mrobis.siobi.miror`
 - **Teknologi:** Kotlin + Jetpack Compose (Material 3), Gradle multi-modul (`:rfb-core` + `:app`)
 - **Target Android:** `minSdk 26` (Android 8.0+), `compileSdk 34`, `targetSdk 34`, JDK 17
 
 ---
 
-## Fitur Utama (v1.2.0)
+## Fitur Utama (v1.3.0)
 
 1. **Daftar Host Tersimpan & Tata Letak Rapi (Portrait 360dp & Landscape Tablet)**:
    - Tambah, ubah, dan hapus host (nama, IP/hostname, port bawaan `5900`, platform Windows / Linux Wayland / Linux X11 / Lainnya, dan catatan).
@@ -146,7 +146,7 @@ x11vnc -display :0 -usepw -forever -shared -rfbport 5900 -listen 100.x.y.z
 
 ---
 
-## Batas Versi Saat Ini (v1.2.0)
+## Batas Versi Saat Ini (v1.3.0)
 
 - **Batas multi-touch pada protokol VNC/RFB:** protokol VNC/RFB standar hanya membawa **satu pointer mouse**, sehingga multi-touch asli ke dalam laptop (misalnya cubit zoom di dalam aplikasi PC/browser, atau gestur 3–4 jari Windows/Hyprland) **tidak dapat** diteruskan lewat VNC. Multi-touch 2 jari di `siobi miror` bekerja di sisi tablet untuk mengendalikan tampilan layar (cubit zoom & geser tampilan) serta tombol/roda mouse (ketuk 2 jari klik kanan, geser 2 jari scroll vertikal & horizontal). Gestur 3 jari belum/tidak dipakai.
 
@@ -156,3 +156,15 @@ x11vnc -display :0 -usepw -forever -shared -rfbport 5900 -listen 100.x.y.z
 - **Encoding:** mendukung `Raw`, `CopyRect`, `ZRLE`, `DesktopSize`, dan `Cursor (-239)`. Encoding `Tight` / `TightJPEG` dan `Hextile` belum disertakan.
 - **Audio & Clipboard dua arah:** belum ada penerusan audio; pesan `ServerCutText` dari server dibaca aman namun sinkronisasi clipboard dua arah otomatis belum diaktifkan di UI.
 - **Kata sandi VNC Authentication:** sesuai spesifikasi RFC 6143 Section 7.2.2, autentikasi VNC klasik hanya memakai 8 byte pertama kata sandi.
+
+
+## Pembaruan v1.3.0
+
+- Mode fullscreen immersive di layar mirror (tombol Penuh, keluar lewat tombol melayang).
+- Cek pembaruan dari repo rilis publik mrobis Studio, otomatis paling sering sekali sehari
+  plus tombol manual, dengan verifikasi sidik jari SHA-256 berkas unduhan.
+- Build rilis bertanda tangan kunci mrobis Studio, kode diacak R8, mode debug mati.
+- Pengguna 1.2.0 harus menghapus aplikasi lama sekali sebelum memasang 1.3.0 karena
+  tanda tangan berubah.
+
+Hak Cipta © 2026 mrobis Studio (Muhamad Robi Shaeri). Lihat LICENSE.

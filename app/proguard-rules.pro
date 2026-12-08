@@ -1,2 +1,4 @@
-# Aturan ProGuard untuk siobi miror
--keep class id.mrobis.siobi.miror.rfb.** { *; }
+# Aturan R8 siobi miror: kode diacak, hanya sisakan yang benar-benar perlu.
+# Tidak ada refleksi/JNI atas kelas aplikasi, jadi tidak ada keep menyeluruh.
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-dontwarn org.jetbrains.annotations.**

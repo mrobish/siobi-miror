@@ -11,7 +11,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,6 +34,9 @@ import id.mrobis.siobi.miror.ui.screens.HostListScreen
 import id.mrobis.siobi.miror.ui.screens.MirrorScreen
 import id.mrobis.siobi.miror.ui.screens.ServerGuideScreen
 import id.mrobis.siobi.miror.ui.theme.SiobiMirorTheme
+import id.mrobis.siobi.miror.update.AppUpdateChecker
+import id.mrobis.siobi.miror.update.AppUpdater
+import id.mrobis.siobi.miror.update.UpdateEvaluation
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +89,43 @@ private fun SiobiMirorApp(
     val ctrlActive by viewModel.ctrlActive.collectAsStateWithLifecycle()
     val altActive by viewModel.altActive.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var updateEvaluation by remember { mutableStateOf<UpdateEvaluation?>(null) }
+    var updateMessage by remember { mutableStateOf<String?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+
+    fun runUpdateCheck(manual: Boolean) {
+        scope.launch {
+            val result = AppUpdater.checkForUpdate(context)
+            when (result) {
+                is UpdateEvaluation.UpdateAvailable -> updateEvaluation = result
+                is UpdateEvaluation.UpToDate -> if (manual) {
+                    updateMessage =
+                        "siobi miror ${AppUpdater.currentVersionName(context)} sudah versi terbaru.\n\nHak Cipta \u00A9 2026 mrobis Studio"
+                }
+                is UpdateEvaluation.NoApkAsset -> if (manual) {
+                    updateMessage = "Ada rilis baru, tetapi berkas APK-nya belum tersedia."
+                }
+                is UpdateEvaluation.Error -> if (manual) {
+                    updateMessage = result.reason
+                }
+            }
+        }
+    }
+
+    // Cek pembaruan otomatis paling sering sekali sehari; gagal diam saja
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("update_check", Context.MODE_PRIVATE)
+        val lastCheck = prefs.getLong("last_check_ms", 0L)
+        val now = System.currentTimeMillis()
+        if (AppUpdateChecker.shouldRunAutoCheck(lastCheck, now)) {
+            prefs.edit().putLong("last_check_ms", now).apply()
+            runUpdateCheck(manual = false)
+        }
+    }
+
     // Jaga layar tetap menyala HANYA saat layar mirror tampil dan status terhubung
     val keepScreenOn = screen == AppScreen.MIRROR && connectionState is RfbConnectionState.Connected
     KeepScreenOnEffect(keepScreenOn = keepScreenOn)
@@ -91,7 +143,8 @@ private fun SiobiMirorApp(
                 onOpenGuide = viewModel::openGuide,
                 onStartNetworkScan = viewModel::startNetworkScan,
                 onCancelNetworkScan = viewModel::cancelNetworkScan,
-                onDismissNetworkScan = viewModel::dismissNetworkScan
+                onDismissNetworkScan = viewModel::dismissNetworkScan,
+                onCheckUpdate = { runUpdateCheck(manual = true) }
             )
         }
 
@@ -128,5 +181,78 @@ private fun SiobiMirorApp(
                 onTypedText = viewModel::sendTypedText
             )
         }
+    }
+
+    val available = updateEvaluation as? UpdateEvaluation.UpdateAvailable
+    if (available != null) {
+        AlertDialog(
+            onDismissRequest = { if (!downloading) updateEvaluation = null },
+            title = { Text("Pembaruan tersedia") },
+            text = {
+                Text(
+                    "siobi miror ${available.release.version.format()} tersedia " +
+                        "(${AppUpdateChecker.formatByteSize(available.apkAsset.sizeBytes)}).\n\n" +
+                        available.notesSummary +
+                        "\n\nHak Cipta \u00A9 2026 mrobis Studio"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !downloading,
+                    onClick = {
+                        if (!AppUpdater.canInstallPackages(context)) {
+                            updateMessage =
+                                "Izinkan siobi miror memasang aplikasi dari sumber ini, lalu tekan Unduh & Pasang lagi."
+                            AppUpdater.openInstallPermissionSettings(context)
+                        } else {
+                            downloading = true
+                            downloadProgress = 0f
+                            scope.launch {
+                                when (val result = AppUpdater.downloadApk(context, available) { progress ->
+                                    downloadProgress = progress
+                                }) {
+                                    is AppUpdater.DownloadResult.Success -> {
+                                        downloading = false
+                                        updateEvaluation = null
+                                        AppUpdater.installApk(context, result.file)
+                                    }
+                                    is AppUpdater.DownloadResult.Failure -> {
+                                        downloading = false
+                                        updateMessage = result.message
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (downloading) "Mengunduh..." else "Unduh & Pasang")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !downloading,
+                    onClick = { updateEvaluation = null }
+                ) { Text("Nanti") }
+            }
+        )
+        if (downloading) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Mengunduh pembaruan") },
+                text = { LinearProgressIndicator(progress = { downloadProgress }) },
+                confirmButton = {}
+            )
+        }
+    }
+
+    if (updateMessage != null) {
+        AlertDialog(
+            onDismissRequest = { updateMessage = null },
+            title = { Text("Pembaruan siobi miror") },
+            text = { Text(updateMessage!!) },
+            confirmButton = {
+                TextButton(onClick = { updateMessage = null }) { Text("Tutup") }
+            }
+        )
     }
 }

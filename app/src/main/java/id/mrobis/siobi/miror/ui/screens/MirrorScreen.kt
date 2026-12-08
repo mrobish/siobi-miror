@@ -34,6 +34,8 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LinkOff
@@ -57,7 +59,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -86,6 +90,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -151,6 +159,7 @@ fun MirrorScreen(
     var inputMode by remember { mutableStateOf(MirrorInputMode.TOUCH) }
     var panMode by remember { mutableStateOf(false) }
     var showGestureHelp by remember { mutableStateOf(false) }
+    var fullscreen by remember { mutableStateOf(false) }
 
     var scale by remember { mutableFloatStateOf(1.0f) }
     var panX by remember { mutableFloatStateOf(0f) }
@@ -184,6 +193,28 @@ fun MirrorScreen(
         if (inputMode != MirrorInputMode.MOUSE) {
             delay(4000)
             cursorDimmed = true
+        }
+    }
+
+    // Mode fullscreen: sembunyikan bar sistem Android secara immersive
+    val view = LocalView.current
+    DisposableEffect(fullscreen) {
+        val window = (view.context as? Activity)?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            if (fullscreen) {
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        onDispose {
+            if (window != null) {
+                WindowCompat.getInsetsController(window, view)
+                    .show(WindowInsetsCompat.Type.systemBars())
+            }
         }
     }
 
@@ -787,7 +818,7 @@ fun MirrorScreen(
         }
 
         // Bilah Status & Kontrol Atas (termasuk pemilih mode Sentuh / Mouse / Gulir dan tombol ?)
-        if (showTopBar) {
+        if (showTopBar && !fullscreen) {
             MirrorTopBar(
                 host = host,
                 connectionState = connectionState,
@@ -817,13 +848,21 @@ fun MirrorScreen(
                 },
                 onToggleSpecialKeys = { showSpecialKeys = !showSpecialKeys },
                 onHideTopBar = { showTopBar = false },
+                onFullscreen = { fullscreen = true },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
             )
         } else {
             FilledTonalIconButton(
-                onClick = { showTopBar = true },
+                onClick = {
+                    if (fullscreen) {
+                        fullscreen = false
+                        showTopBar = true
+                    } else {
+                        showTopBar = true
+                    }
+                },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
@@ -831,8 +870,8 @@ fun MirrorScreen(
                     .alpha(0.85f)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.ExpandMore,
-                    contentDescription = "Tampilkan bilah kontrol"
+                    imageVector = if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.ExpandMore,
+                    contentDescription = if (fullscreen) "Keluar fullscreen" else "Tampilkan bilah kontrol"
                 )
             }
         }
@@ -857,7 +896,7 @@ fun MirrorScreen(
                 )
             }
 
-            if (showSpecialKeys && connectionState is RfbConnectionState.Connected) {
+            if (showSpecialKeys && !fullscreen && connectionState is RfbConnectionState.Connected) {
                 SpecialKeysBar(
                     ctrlActive = ctrlActive,
                     altActive = altActive,
@@ -1120,6 +1159,7 @@ private fun MirrorTopBar(
     onOpenKeyboard: () -> Unit,
     onToggleSpecialKeys: () -> Unit,
     onHideTopBar: () -> Unit,
+    onFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -1252,6 +1292,13 @@ private fun MirrorTopBar(
                         icon = Icons.Rounded.ZoomOutMap
                     )
                 }
+
+                CompactToolbarChip(
+                    label = "Penuh",
+                    highlighted = false,
+                    onClick = onFullscreen,
+                    icon = Icons.Rounded.Fullscreen
+                )
 
                 CompactToolbarChip(
                     label = "Keyboard",
