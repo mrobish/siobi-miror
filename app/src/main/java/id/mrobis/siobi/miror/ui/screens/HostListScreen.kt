@@ -642,6 +642,15 @@ private fun HostCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    if (host.lastConnectedAt > 0L) {
+                        Text(
+                            text = "Terakhir login " + java.text.SimpleDateFormat(
+                                "d MMM HH:mm", java.util.Locale("id", "ID")
+                            ).format(java.util.Date(host.lastConnectedAt)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 if (showQuickActions) {

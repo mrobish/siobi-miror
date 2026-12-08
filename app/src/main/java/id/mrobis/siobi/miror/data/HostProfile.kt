@@ -28,6 +28,7 @@ data class HostProfile(
     val notes: String = "",
     val macAddress: String = "",
     val pinned: Boolean = false,
+    val lastConnectedAt: Long = 0L,
     val hasSavedPassword: Boolean = false
 ) {
     companion object {

@@ -189,6 +189,30 @@ fun MirrorScreen(
     var inputMode by remember { mutableStateOf(MirrorInputMode.TOUCH) }
     var panMode by remember { mutableStateOf(false) }
     var showGestureHelp by remember { mutableStateOf(false) }
+    var showDisconnectConfirm by remember { mutableStateOf(false) }
+    var connectedSinceMs by remember { mutableStateOf(0L) }
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(connectionState) {
+        if (connectionState is RfbConnectionState.Connected) {
+            if (connectedSinceMs == 0L) connectedSinceMs = System.currentTimeMillis()
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                kotlinx.coroutines.delay(1_000)
+            }
+        } else {
+            connectedSinceMs = 0L
+        }
+    }
+    val durationLabel = if (connectedSinceMs > 0L) {
+        val totalSec = ((nowMs - connectedSinceMs) / 1_000).coerceAtLeast(0)
+        val h = totalSec / 3600
+        val m = (totalSec % 3600) / 60
+        val sec = totalSec % 60
+        if (h > 0) "Durasi %d:%02d:%02d".format(h, m, sec)
+        else "Durasi %02d:%02d".format(m, sec)
+    } else {
+        ""
+    }
     var fullscreen by remember { mutableStateOf(false) }
 
     var scale by remember { mutableFloatStateOf(1.0f) }
@@ -864,7 +888,7 @@ fun MirrorScreen(
                     gestureHint = "Mode ${selected.label}"
                 },
                 onOpenGestureHelp = { showGestureHelp = true },
-                onDisconnect = onDisconnect,
+                onDisconnect = { showDisconnectConfirm = true },
                 onReconnect = onReconnect,
                 onTogglePanMode = { panMode = !panMode },
                 onResetZoom = {
@@ -890,6 +914,7 @@ fun MirrorScreen(
                 isRecording = isRecording,
                 onToggleRecording = onToggleRecording,
                 statsFps = statsFps,
+                durationLabel = durationLabel,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -952,7 +977,7 @@ fun MirrorScreen(
                     Icons.Rounded.ExpandLess,
                     false
                 ) { showTopBar = !showTopBar },
-                FloatingAction("Putus", Icons.Rounded.LinkOff, false) { onDisconnect() }
+                FloatingAction("Putus", Icons.Rounded.LinkOff, false) { showDisconnectConfirm = true }
             )
         )
 
@@ -991,6 +1016,28 @@ fun MirrorScreen(
                 )
             }
         }
+    }
+
+    if (showDisconnectConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDisconnectConfirm = false },
+            title = { Text("Putuskan sambungan?") },
+            text = {
+                Text(
+                    "Sambungan ke ${host?.name ?: "host"} akan diputus" +
+                        if (durationLabel.isNotEmpty()) " ($durationLabel)." else "."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDisconnectConfirm = false
+                    onDisconnect()
+                }) { Text("Putuskan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDisconnectConfirm = false }) { Text("Batal") }
+            }
+        )
     }
 
     if (showGestureHelp) {
@@ -1250,6 +1297,7 @@ private fun MirrorTopBar(
     isRecording: Boolean = false,
     onToggleRecording: () -> Unit = {},
     statsFps: Int = 0,
+    durationLabel: String = "",
     modifier: Modifier = Modifier
 ) {
     var showMore by remember { mutableStateOf(false) }
@@ -1296,6 +1344,13 @@ private fun MirrorTopBar(
                         overflow = TextOverflow.Ellipsis
                     )
                     StatusBadgeRow(connectionState = connectionState, scale = scale)
+                    if (durationLabel.isNotEmpty()) {
+                        Text(
+                            text = durationLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFBFE3EA)
+                        )
+                    }
                 }
 
                 IconButton(

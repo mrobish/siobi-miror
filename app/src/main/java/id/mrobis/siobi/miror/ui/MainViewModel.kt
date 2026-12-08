@@ -191,7 +191,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             connectionState.collect { state ->
                 when (state) {
-                    is RfbConnectionState.Connected -> reconnectAttempts = 0
+                    is RfbConnectionState.Connected -> {
+                        reconnectAttempts = 0
+                        val host = _activeHost.value
+                        if (host != null) {
+                            val updated = host.copy(
+                                lastConnectedAt = System.currentTimeMillis()
+                            )
+                            _activeHost.value = updated
+                            repository.saveHost(updated, null, false)
+                        }
+                    }
                     is RfbConnectionState.Error -> {
                         val host = _activeHost.value
                         if (!userWantsDisconnect && host != null &&

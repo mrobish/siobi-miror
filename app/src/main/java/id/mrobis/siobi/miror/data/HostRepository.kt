@@ -78,6 +78,7 @@ class HostRepository(
                 put("notes", host.notes)
                 put("macAddress", host.macAddress)
                 put("pinned", host.pinned)
+                put("lastConnectedAt", host.lastConnectedAt)
             })
         }
         return arr.toString(2)
@@ -102,7 +103,8 @@ class HostRepository(
                     osType = HostOsType.fromNameOrDefault(obj.optString("osType", null)),
                     notes = obj.optString("notes", ""),
                     macAddress = obj.optString("macAddress", ""),
-                    pinned = obj.optBoolean("pinned", false)
+                    pinned = obj.optBoolean("pinned", false),
+                    lastConnectedAt = obj.optLong("lastConnectedAt", 0L)
                 )
             )
             added++
@@ -156,6 +158,7 @@ class HostRepository(
                 put("notes", host.notes)
                 put("macAddress", host.macAddress)
                 put("pinned", host.pinned)
+                put("lastConnectedAt", host.lastConnectedAt)
             }
             arr.put(obj)
         }
