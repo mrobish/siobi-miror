@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1535,6 +1536,11 @@ private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
                         )
                     )
                 )
+                .pointerInput(Unit) {
+                    detectTapGestures {
+                        expanded = !expanded
+                    }
+                }
                 .pointerInput(maxX, maxY) {
                     var totalDrag = 0f
                     detectDragGestures(
@@ -1544,9 +1550,7 @@ private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
                         },
                         onDragEnd = {
                             dragging = false
-                            if (totalDrag < 24f) {
-                                expanded = !expanded
-                            } else {
+                            if (totalDrag >= 24f) {
                                 // Menempel ke tepi terdekat.
                                 offsetX = if (offsetX + buttonSize / 2 < maxX / 2) {
                                     with(density) { 10.dp.toPx() }
