@@ -135,22 +135,22 @@ class TwoFingerGestureClassifierTest {
     fun pinchInOrOutClassifiesAsZoomPan() {
         val zoomIn = TwoFingerGestureClassifier.classifyOngoing(
             currentGesture = TwoFingerGesture.UNDECIDED,
-            cumulativeZoom = 1.15f,
+            cumulativeZoom = 1.30f,
             cumulativePanX = 4f,
             cumulativePanY = 3f,
             touchSlopPx = slop,
-            spanDeltaPx = 30f,
+            spanDeltaPx = 80f,
             maxPointerCount = 2
         )
         assertEquals(TwoFingerGesture.ZOOM_PAN, zoomIn)
 
         val zoomOut = TwoFingerGestureClassifier.classifyOngoing(
             currentGesture = TwoFingerGesture.UNDECIDED,
-            cumulativeZoom = 0.88f,
+            cumulativeZoom = 0.75f,
             cumulativePanX = -3f,
             cumulativePanY = 2f,
             touchSlopPx = slop,
-            spanDeltaPx = 26f,
+            spanDeltaPx = 70f,
             maxPointerCount = 2
         )
         assertEquals(TwoFingerGesture.ZOOM_PAN, zoomOut)
@@ -161,14 +161,45 @@ class TwoFingerGestureClassifierTest {
         // Jarak awal lebar 600px, ibu jari diam, telunjuk bergerak 44px -> centroid geser 22px, scale 1.073 (< 1.08)
         val gesture = TwoFingerGestureClassifier.classifyOngoing(
             currentGesture = TwoFingerGesture.UNDECIDED,
-            cumulativeZoom = 1.073f,
+            cumulativeZoom = 1.12f,
             cumulativePanX = 22f,
             cumulativePanY = 0f,
             touchSlopPx = slop,
-            spanDeltaPx = 44f,
+            spanDeltaPx = 72f,
             maxPointerCount = 2
         )
         assertEquals(TwoFingerGesture.ZOOM_PAN, gesture)
+    }
+
+    @Test
+    fun parallelSwipeWithModerateWobbleStillScrollsNotZoom() {
+        // Geser sejajar 60px dengan goyang jarak jari 30px (scale 1.12):
+        // dulu salah baca jadi zoom, sekarang harus scroll.
+        val gesture = TwoFingerGestureClassifier.classifyOngoing(
+            currentGesture = TwoFingerGesture.UNDECIDED,
+            cumulativeZoom = 1.12f,
+            cumulativePanX = 6f,
+            cumulativePanY = -60f,
+            touchSlopPx = slop,
+            spanDeltaPx = 30f,
+            maxPointerCount = 2
+        )
+        assertEquals(TwoFingerGesture.SCROLL_VERTICAL, gesture)
+    }
+
+    @Test
+    fun scrollOnlyModeNeverZooms() {
+        val gesture = TwoFingerGestureClassifier.classifyOngoing(
+            currentGesture = TwoFingerGesture.UNDECIDED,
+            cumulativeZoom = 1.45f,
+            cumulativePanX = 5f,
+            cumulativePanY = -55f,
+            touchSlopPx = slop,
+            spanDeltaPx = 110f,
+            maxPointerCount = 2,
+            scrollOnlyMode = true
+        )
+        assertEquals(TwoFingerGesture.SCROLL_VERTICAL, gesture)
     }
 
     @Test

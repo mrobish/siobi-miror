@@ -546,6 +546,7 @@ fun MirrorScreen(
                                     spanDeltaPx = latestSpanDelta,
                                     maxPointerCount = maxPointerCount,
                                     panOnlyMode = latestPanMode,
+                                    scrollOnlyMode = latestInputMode == MirrorInputMode.SCROLL,
                                     isZoomed = scale > 1.01f,
                                     config = gestureConfig
                                 )

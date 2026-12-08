@@ -27,11 +27,11 @@ enum class TwoFingerReleaseAction {
  */
 data class TwoFingerGestureConfig(
     val tapTimeoutMs: Long = 320L,
-    val scaleThreshold: Float = 0.08f,
+    val scaleThreshold: Float = 0.18f,
     val axisDominanceRatio: Float = 1.25f,
     val minMoveThresholdPx: Float = 12f,
-    val minSpanDeltaPx: Float = 22f,
-    val panDominanceOverSpanRatio: Float = 2.2f,
+    val minSpanDeltaPx: Float = 48f,
+    val panDominanceOverSpanRatio: Float = 1.2f,
     val diagonalScrollFallbackMultiplier: Float = 1.6f,
     val singleFingerGraceWindowMs: Long = 65L
 )
@@ -54,6 +54,7 @@ object TwoFingerGestureClassifier {
         spanDeltaPx: Float = 0f,
         maxPointerCount: Int = 2,
         panOnlyMode: Boolean = false,
+        scrollOnlyMode: Boolean = false,
         isZoomed: Boolean = false,
         config: TwoFingerGestureConfig = TwoFingerGestureConfig()
     ): TwoFingerGesture {
@@ -76,6 +77,18 @@ object TwoFingerGestureClassifier {
         val absPanY = abs(cumulativePanY)
         val panDistance = hypot(absPanX, absPanY)
         val absSpanDelta = abs(spanDeltaPx)
+
+        if (scrollOnlyMode && !panOnlyMode) {
+            // Mode Gulir: dua jari selalu scroll, tidak pernah jadi zoom/geser tampilan.
+            if (panDistance > moveThreshold) {
+                return if (absPanY >= absPanX) {
+                    TwoFingerGesture.SCROLL_VERTICAL
+                } else {
+                    TwoFingerGesture.SCROLL_HORIZONTAL
+                }
+            }
+            return TwoFingerGesture.UNDECIDED
+        }
 
         if (panOnlyMode) {
             return if (scaleDiff >= config.scaleThreshold || panDistance > moveThreshold || absSpanDelta >= minSpanThreshold) {
