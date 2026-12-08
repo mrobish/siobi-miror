@@ -14,8 +14,8 @@ android {
         applicationId = "id.mrobis.siobi.miror"
         minSdk = 26
         targetSdk = 34
-        versionCode = 18
-        versionName = "1.9.2"
+        versionCode = 19
+        versionName = "1.9.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

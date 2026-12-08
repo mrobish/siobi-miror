@@ -185,7 +185,7 @@ fun MirrorScreen(
     statsFps: Int = 0
 ) {
     var showTopBar by remember { mutableStateOf(true) }
-    var showSpecialKeys by remember { mutableStateOf(true) }
+    var showSpecialKeys by remember { mutableStateOf(false) }
     var inputMode by remember { mutableStateOf(MirrorInputMode.TOUCH) }
     var panMode by remember { mutableStateOf(false) }
     var showGestureHelp by remember { mutableStateOf(false) }
@@ -1072,7 +1072,10 @@ fun MirrorScreen(
                         focusRequester.requestFocus()
                         keyboardController?.show()
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(bottom = 48.dp)
                 )
             }
         }
@@ -1900,7 +1903,8 @@ private fun SpecialKeysBar(
 ) {
     Surface(
         modifier = modifier,
-        color = Color(0xE012181C),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xCC12181C),
         contentColor = Color.White
     ) {
         Row(
