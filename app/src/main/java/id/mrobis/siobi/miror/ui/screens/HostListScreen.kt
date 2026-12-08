@@ -31,10 +31,11 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Monitor
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Security
@@ -90,7 +91,10 @@ fun HostListScreen(
     onStartNetworkScan: () -> Unit,
     onCancelNetworkScan: () -> Unit,
     onDismissNetworkScan: () -> Unit,
-    onCheckUpdate: () -> Unit = {}
+    onCheckUpdate: () -> Unit = {},
+    hostOnline: Map<String, Boolean> = emptyMap(),
+    onWakeHost: (HostProfile) -> Unit = {},
+    onOpenAppLock: () -> Unit = {}
 ) {
     var showEditor by remember { mutableStateOf(false) }
     var editingHost by remember { mutableStateOf<HostProfile?>(null) }
@@ -163,6 +167,12 @@ fun HostListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenAppLock) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Kunci aplikasi"
+                        )
+                    }
                     IconButton(onClick = onCheckUpdate) {
                         Icon(
                             imageVector = Icons.Rounded.SystemUpdate,
@@ -229,7 +239,9 @@ fun HostListScreen(
                                 onClick = { onSelectHost(host.id) },
                                 onConnect = { onConnectHost(host) },
                                 onEdit = { openEditHostEditor(host) },
-                                onDelete = { hostPendingDelete = host }
+                                onDelete = { hostPendingDelete = host },
+                                online = hostOnline[host.id],
+                                onWake = { onWakeHost(host) }
                             )
                         }
                     }
@@ -270,7 +282,9 @@ fun HostListScreen(
                             onClick = { onSelectHost(host.id) },
                             onConnect = { onConnectHost(host) },
                             onEdit = { openEditHostEditor(host) },
-                            onDelete = { hostPendingDelete = host }
+                            onDelete = { hostPendingDelete = host },
+                            online = hostOnline[host.id],
+                            onWake = { onWakeHost(host) }
                         )
                     }
                 }
@@ -505,7 +519,9 @@ private fun HostCard(
     onClick: () -> Unit,
     onConnect: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    online: Boolean? = null,
+    onWake: () -> Unit = {}
 ) {
     Card(
         modifier = Modifier
@@ -573,13 +589,34 @@ private fun HostCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = "${host.address}:${host.port}",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when (online) {
+                                        true -> Color(0xFF2FBF71)
+                                        false -> Color(0xFFE05252)
+                                        null -> MaterialTheme.colorScheme.outline
+                                    }
+                                )
+                        )
+                        Text(
+                            text = "${host.address}:${host.port}" + when (online) {
+                                true -> "  •  siap"
+                                false -> "  •  tidak terjangkau"
+                                null -> ""
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 if (showQuickActions) {
@@ -667,6 +704,24 @@ private fun HostCard(
             }
 
             // Tombol utama Sambung lebar penuh di bagian bawah kartu (tidak pernah terjepit)
+            if (showQuickActions && host.macAddress.isNotBlank()) {
+                FilledTonalButton(
+                    onClick = onWake,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PowerSettingsNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Bangunkan (Wake-on-LAN)", maxLines = 1, softWrap = false)
+                }
+            }
+
             if (showQuickActions) {
                 Button(
                     onClick = onConnect,

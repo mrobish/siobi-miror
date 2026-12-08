@@ -275,6 +275,17 @@ object RfbProtocolCodec {
         output.flush()
     }
 
+    fun writeClientCutText(output: DataOutputStream, text: String) {
+        val bytes = text.toByteArray(Charsets.ISO_8859_1)
+        output.writeByte(6) // message type: ClientCutText
+        output.writeByte(0)
+        output.writeByte(0)
+        output.writeByte(0)
+        output.writeInt(bytes.size)
+        output.write(bytes)
+        output.flush()
+    }
+
     sealed interface ServerEvent {
         data class FrameUpdated(
             val desktopResized: Boolean,

@@ -26,6 +26,7 @@ data class HostProfile(
     val port: Int = DEFAULT_VNC_PORT,
     val osType: HostOsType = HostOsType.LINUX_WAYLAND,
     val notes: String = "",
+    val macAddress: String = "",
     val hasSavedPassword: Boolean = false
 ) {
     companion object {

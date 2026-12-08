@@ -39,7 +39,10 @@ import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Mouse
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapVert
@@ -152,7 +155,12 @@ fun MirrorScreen(
     onToggleCtrl: () -> Unit,
     onToggleAlt: () -> Unit,
     onSpecialKey: (Int) -> Unit,
-    onTypedText: (String) -> Unit
+    onTypedText: (String) -> Unit,
+    viewOnly: Boolean = false,
+    onToggleViewOnly: () -> Unit = {},
+    onSendClipboard: () -> Unit = {},
+    onShortcut: (List<Int>) -> Unit = {},
+    onScreenshot: () -> Unit = {}
 ) {
     var showTopBar by remember { mutableStateOf(true) }
     var showSpecialKeys by remember { mutableStateOf(true) }
@@ -850,6 +858,11 @@ fun MirrorScreen(
                 onToggleSpecialKeys = { showSpecialKeys = !showSpecialKeys },
                 onHideTopBar = { showTopBar = false },
                 onFullscreen = { fullscreen = true },
+                viewOnly = viewOnly,
+                onToggleViewOnly = onToggleViewOnly,
+                onSendClipboard = onSendClipboard,
+                onShortcut = onShortcut,
+                onScreenshot = onScreenshot,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -1162,6 +1175,11 @@ private fun MirrorTopBar(
     onToggleSpecialKeys: () -> Unit,
     onHideTopBar: () -> Unit,
     onFullscreen: () -> Unit,
+    viewOnly: Boolean = false,
+    onToggleViewOnly: () -> Unit = {},
+    onSendClipboard: () -> Unit = {},
+    onShortcut: (List<Int>) -> Unit = {},
+    onScreenshot: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -1302,6 +1320,55 @@ private fun MirrorTopBar(
                     highlighted = false,
                     onClick = onFullscreen,
                     icon = Icons.Rounded.Fullscreen
+                )
+
+                CompactToolbarChip(
+                    label = "Lihat",
+                    highlighted = viewOnly,
+                    onClick = onToggleViewOnly,
+                    icon = Icons.Rounded.Visibility
+                )
+
+                CompactToolbarChip(
+                    label = "Clipboard",
+                    highlighted = false,
+                    onClick = onSendClipboard,
+                    icon = Icons.Rounded.ContentPaste
+                )
+
+                CompactToolbarChip(
+                    label = "Ctrl+Alt+Del",
+                    highlighted = false,
+                    onClick = {
+                        onShortcut(
+                            listOf(
+                                X11KeySyms.CONTROL_L,
+                                X11KeySyms.ALT_L,
+                                X11KeySyms.DELETE
+                            )
+                        )
+                    }
+                )
+
+                CompactToolbarChip(
+                    label = "Alt+Tab",
+                    highlighted = false,
+                    onClick = {
+                        onShortcut(listOf(X11KeySyms.ALT_L, X11KeySyms.TAB))
+                    }
+                )
+
+                CompactToolbarChip(
+                    label = "Super",
+                    highlighted = false,
+                    onClick = { onShortcut(listOf(X11KeySyms.SUPER_L)) }
+                )
+
+                CompactToolbarChip(
+                    label = "Foto",
+                    highlighted = false,
+                    onClick = onScreenshot,
+                    icon = Icons.Rounded.PhotoCamera
                 )
 
                 CompactToolbarChip(

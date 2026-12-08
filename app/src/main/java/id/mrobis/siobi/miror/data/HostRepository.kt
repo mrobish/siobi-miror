@@ -40,6 +40,7 @@ class HostRepository(
             address = profile.address.trim(),
             port = profile.port.coerceIn(1, 65535),
             notes = profile.notes.trim(),
+            macAddress = profile.macAddress.trim(),
             hasSavedPassword = vault.hasPassword(profile.id)
         )
 
@@ -81,6 +82,7 @@ class HostRepository(
                             port = obj.optInt("port", HostProfile.DEFAULT_VNC_PORT),
                             osType = HostOsType.fromNameOrDefault(obj.optString("osType", null)),
                             notes = obj.optString("notes", ""),
+                            macAddress = obj.optString("macAddress", ""),
                             hasSavedPassword = vault.hasPassword(id)
                         )
                     )
@@ -101,6 +103,7 @@ class HostRepository(
                 put("port", host.port)
                 put("osType", host.osType.name)
                 put("notes", host.notes)
+                put("macAddress", host.macAddress)
             }
             arr.put(obj)
         }

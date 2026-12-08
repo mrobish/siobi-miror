@@ -63,6 +63,7 @@ fun HostEditorDialog(
         mutableStateOf(initialHost?.osType ?: HostOsType.LINUX_WAYLAND)
     }
     var notes by remember(initialHost) { mutableStateOf(initialHost?.notes ?: "") }
+    var macAddress by remember(initialHost) { mutableStateOf(initialHost?.macAddress ?: "") }
     var password by remember(initialHost) { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var clearSavedPassword by remember(initialHost) { mutableStateOf(false) }
@@ -189,6 +190,15 @@ fun HostEditorDialog(
                     )
 
                     OutlinedTextField(
+                        value = macAddress,
+                        onValueChange = { macAddress = it },
+                        label = { Text("Alamat MAC untuk Wake-on-LAN (opsional)") },
+                        placeholder = { Text("AA:BB:CC:DD:EE:FF") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
                         value = password,
                         onValueChange = {
                             password = it
@@ -292,7 +302,8 @@ fun HostEditorDialog(
                                 address = trimmedAddress,
                                 port = parsedPort,
                                 osType = osType,
-                                notes = notes.trim()
+                                notes = notes.trim(),
+                                macAddress = macAddress.trim()
                             )
                             onSave(
                                 profile,

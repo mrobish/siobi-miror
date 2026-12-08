@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +28,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import id.mrobis.siobi.miror.rfb.RfbConnectionState
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.os.Build
+import android.provider.MediaStore
+import android.widget.Toast
+import id.mrobis.siobi.miror.ui.AppLockScreen
+import id.mrobis.siobi.miror.ui.AppLockSettingsDialog
+import id.mrobis.siobi.miror.ui.AppLockStore
 import id.mrobis.siobi.miror.ui.AppScreen
 import id.mrobis.siobi.miror.ui.MainViewModel
 import id.mrobis.siobi.miror.ui.screens.HostListScreen
@@ -38,7 +48,7 @@ import id.mrobis.siobi.miror.update.AppUpdateChecker
 import id.mrobis.siobi.miror.update.AppUpdater
 import id.mrobis.siobi.miror.update.UpdateEvaluation
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -87,9 +97,17 @@ private fun SiobiMirorApp(
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
     val showMirrorIntro by viewModel.showMirrorIntro.collectAsStateWithLifecycle()
     val ctrlActive by viewModel.ctrlActive.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val hostOnline by viewModel.hostOnline.collectAsStateWithLifecycle()
+    val viewOnly by viewModel.viewOnly.collectAsStateWithLifecycle()
+    val remoteClipboard by viewModel.remoteClipboard.collectAsStateWithLifecycle()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    var showAppLockSettings by remember { mutableStateOf(false) }
+    var unlocked by remember {
+        mutableStateOf(!AppLockStore.isPinSet(context))
+    }
     val altActive by viewModel.altActive.collectAsStateWithLifecycle()
 
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var updateEvaluation by remember { mutableStateOf<UpdateEvaluation?>(null) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
@@ -126,6 +144,33 @@ private fun SiobiMirorApp(
         }
     }
 
+    LaunchedEffect(remoteClipboard) {
+        val text = remoteClipboard
+        if (!text.isNullOrEmpty()) {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("siobi miror", text))
+            Toast.makeText(context, "Clipboard dari laptop diterima", Toast.LENGTH_SHORT).show()
+            viewModel.clearRemoteClipboard()
+        }
+    }
+
+    LaunchedEffect(notice) {
+        val message = notice
+        if (!message.isNullOrEmpty()) {
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            viewModel.clearNotice()
+        }
+    }
+
+    if (!unlocked) {
+        AppLockScreen(onUnlocked = { unlocked = true })
+        return
+    }
+
+    if (showAppLockSettings) {
+        AppLockSettingsDialog(onDismiss = { showAppLockSettings = false })
+    }
+
     // Jaga layar tetap menyala HANYA saat layar mirror tampil dan status terhubung
     val keepScreenOn = screen == AppScreen.MIRROR && connectionState is RfbConnectionState.Connected
     KeepScreenOnEffect(keepScreenOn = keepScreenOn)
@@ -144,7 +189,10 @@ private fun SiobiMirorApp(
                 onStartNetworkScan = viewModel::startNetworkScan,
                 onCancelNetworkScan = viewModel::cancelNetworkScan,
                 onDismissNetworkScan = viewModel::dismissNetworkScan,
-                onCheckUpdate = { runUpdateCheck(manual = true) }
+                onCheckUpdate = { runUpdateCheck(manual = true) },
+                hostOnline = hostOnline,
+                onWakeHost = viewModel::wakeHost,
+                onOpenAppLock = { showAppLockSettings = true }
             )
         }
 
@@ -178,7 +226,56 @@ private fun SiobiMirorApp(
                 onToggleCtrl = viewModel::toggleCtrl,
                 onToggleAlt = viewModel::toggleAlt,
                 onSpecialKey = viewModel::sendSpecialKey,
-                onTypedText = viewModel::sendTypedText
+                onTypedText = viewModel::sendTypedText,
+                viewOnly = viewOnly,
+                onToggleViewOnly = viewModel::toggleViewOnly,
+                onSendClipboard = {
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    val text = clipboard.primaryClip
+                        ?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                    viewModel.sendClipboardText(text)
+                },
+                onShortcut = viewModel::sendShortcut,
+                onScreenshot = {
+                    val bitmap = viewModel.currentFrameBitmap()
+                    if (bitmap == null) {
+                        Toast.makeText(context, "Belum ada gambar layar", Toast.LENGTH_SHORT).show()
+                    } else {
+                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            val name = "siobi-miror-${System.currentTimeMillis()}.png"
+                            val values = ContentValues().apply {
+                                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    put(
+                                        MediaStore.Images.Media.RELATIVE_PATH,
+                                        "Pictures/siobi miror"
+                                    )
+                                }
+                            }
+                            val uri = context.contentResolver.insert(
+                                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+                            )
+                            val saved = uri != null && try {
+                                context.contentResolver.openOutputStream(uri)?.use { out ->
+                                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                } == true
+                            } catch (e: Exception) {
+                                false
+                            }
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                Toast.makeText(
+                                    context,
+                                    if (saved) "Tangkapan layar tersimpan di Pictures/siobi miror"
+                                    else "Tangkapan layar gagal disimpan",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                }
             )
         }
     }

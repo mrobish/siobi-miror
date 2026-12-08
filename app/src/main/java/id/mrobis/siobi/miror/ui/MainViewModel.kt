@@ -17,6 +17,7 @@ import id.mrobis.siobi.miror.rfb.RfbCursorShape
 import id.mrobis.siobi.miror.rfb.RfbPointerButton
 import id.mrobis.siobi.miror.rfb.ScrollDirection
 import id.mrobis.siobi.miror.rfb.VncNetworkScanner
+import id.mrobis.siobi.miror.rfb.WakeOnLan
 import id.mrobis.siobi.miror.rfb.X11KeySyms
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -24,7 +25,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.InetSocketAddress
+import java.net.Socket
 
 enum class AppScreen {
     HOST_LIST,
@@ -102,6 +109,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _altActive = MutableStateFlow(false)
     val altActive: StateFlow<Boolean> = _altActive.asStateFlow()
 
+    /** Status online per host: true siap, false tidak terjangkau, belum ada = memeriksa. */
+    private val _hostOnline = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val hostOnline: StateFlow<Map<String, Boolean>> = _hostOnline.asStateFlow()
+
+    /** Mode hanya lihat: sentuhan dan keyboard tidak diteruskan ke laptop. */
+    private val _viewOnly = MutableStateFlow(false)
+    val viewOnly: StateFlow<Boolean> = _viewOnly.asStateFlow()
+
+    /** Teks clipboard terakhir yang diterima dari laptop. */
+    private val _remoteClipboard = MutableStateFlow<String?>(null)
+    val remoteClipboard: StateFlow<String?> = _remoteClipboard.asStateFlow()
+
+    /** Pesan singkat untuk ditampilkan ke pengguna. */
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    private var userWantsDisconnect = false
+    private var reconnectAttempts = 0
+
     private val bitmapLock = Any()
     private var pixelScratch = IntArray(0)
     private var bufferA: Bitmap? = null
@@ -113,8 +139,119 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val rfbClient = RfbClient(
         onFrameUpdated = { publishLatestFrame() },
+        onServerCutText = { text -> _remoteClipboard.value = text },
         onCursorUpdated = { shape -> publishCursorShape(shape) }
     )
+
+    init {
+        startHostOnlinePolling()
+        startAutoReconnect()
+    }
+
+    private fun startHostOnlinePolling() {
+        viewModelScope.launch {
+            while (isActive) {
+                if (_screen.value == AppScreen.HOST_LIST) {
+                    val currentHosts = hosts.value
+                    if (currentHosts.isNotEmpty()) {
+                        val results = withContext(Dispatchers.IO) {
+                            currentHosts.associate { host ->
+                                host.id to probeHost(host.address, host.port)
+                            }
+                        }
+                        _hostOnline.value = results
+                    }
+                }
+                delay(15_000)
+            }
+        }
+    }
+
+    private fun probeHost(address: String, port: Int): Boolean {
+        return try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(address, port), 1_500)
+                true
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun startAutoReconnect() {
+        viewModelScope.launch {
+            connectionState.collect { state ->
+                when (state) {
+                    is RfbConnectionState.Connected -> reconnectAttempts = 0
+                    is RfbConnectionState.Error -> {
+                        val host = _activeHost.value
+                        if (!userWantsDisconnect && host != null &&
+                            _screen.value == AppScreen.MIRROR && reconnectAttempts < 5
+                        ) {
+                            reconnectAttempts++
+                            _notice.value =
+                                "Koneksi terputus, menyambung ulang ($reconnectAttempts/5)..."
+                            delay(3_000)
+                            if (!userWantsDisconnect && _screen.value == AppScreen.MIRROR) {
+                                connectInternal(host)
+                            }
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    fun wakeHost(host: HostProfile) {
+        if (host.macAddress.isBlank()) {
+            _notice.value = "Isi alamat MAC host dulu lewat Ubah Host untuk Wake-on-LAN."
+            return
+        }
+        viewModelScope.launch {
+            val sent = withContext(Dispatchers.IO) { WakeOnLan.send(host.macAddress) }
+            _notice.value = if (sent) {
+                "Paket bangun terkirim ke ${host.name}. Tunggu beberapa detik lalu Sambung."
+            } else {
+                "Alamat MAC tidak valid atau paket gagal terkirim."
+            }
+        }
+    }
+
+    fun toggleViewOnly() {
+        _viewOnly.value = !_viewOnly.value
+        if (_viewOnly.value) releaseActiveModifiers()
+        _notice.value = if (_viewOnly.value) {
+            "Mode hanya lihat aktif, sentuhan tidak diteruskan."
+        } else {
+            "Mode hanya lihat mati."
+        }
+    }
+
+    fun sendClipboardText(text: String) {
+        if (text.isBlank()) {
+            _notice.value = "Clipboard tablet kosong."
+            return
+        }
+        rfbClient.sendCutText(text)
+        _notice.value = "Clipboard terkirim ke laptop."
+    }
+
+    fun clearNotice() {
+        _notice.value = null
+    }
+
+    fun clearRemoteClipboard() {
+        _remoteClipboard.value = null
+    }
+
+    fun sendShortcut(keys: List<Int>) {
+        if (_viewOnly.value) return
+        for (key in keys) rfbClient.sendKeyEvent(key, true)
+        for (key in keys.asReversed()) rfbClient.sendKeyEvent(key, false)
+    }
+
+    fun currentFrameBitmap(): Bitmap? = _frameState.value.bitmap
 
     val connectionState: StateFlow<RfbConnectionState> = rfbClient.state
 
@@ -269,6 +406,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // --- Koneksi Sesi RFB ---
 
     fun connectToHost(host: HostProfile) {
+        userWantsDisconnect = false
+        reconnectAttempts = 0
+        connectInternal(host)
+    }
+
+    private fun connectInternal(host: HostProfile) {
         cancelNetworkScan()
         _activeHost.value = host
         _selectedHostId.value = host.id
@@ -294,6 +437,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnectSession() {
+        userWantsDisconnect = true
         releaseActiveModifiers()
         rfbClient.disconnect()
     }
@@ -325,43 +469,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sendPointerMove(fbX: Int, fbY: Int) {
+        if (_viewOnly.value) return
         recordPointer(fbX, fbY)
         val p = _pointerState.value
         rfbClient.sendPointerEvent(RfbPointerButton.NONE, p.x, p.y)
     }
 
     fun sendLeftClick(fbX: Int, fbY: Int) {
+        if (_viewOnly.value) return
         recordPointer(fbX, fbY)
         val p = _pointerState.value
         rfbClient.sendPointerClick(RfbPointerButton.LEFT, p.x, p.y)
     }
 
     fun sendRightClick(fbX: Int, fbY: Int) {
+        if (_viewOnly.value) return
         recordPointer(fbX, fbY)
         val p = _pointerState.value
         rfbClient.sendPointerClick(RfbPointerButton.RIGHT, p.x, p.y)
     }
 
     fun sendLeftDragStart(fbX: Int, fbY: Int) {
+        if (_viewOnly.value) return
         recordPointer(fbX, fbY)
         val p = _pointerState.value
         rfbClient.sendPointerEvent(RfbPointerButton.LEFT, p.x, p.y)
     }
 
     fun sendLeftDragMove(fbX: Int, fbY: Int) {
+        if (_viewOnly.value) return
         recordPointer(fbX, fbY)
         val p = _pointerState.value
         rfbClient.sendPointerEvent(RfbPointerButton.LEFT, p.x, p.y)
     }
 
     fun sendLeftDragEnd(fbX: Int, fbY: Int) {
+        if (_viewOnly.value) return
         recordPointer(fbX, fbY)
         val p = _pointerState.value
         rfbClient.sendPointerEvent(RfbPointerButton.NONE, p.x, p.y)
     }
 
     fun sendScrollWheel(directions: List<ScrollDirection>, fbX: Int, fbY: Int) {
-        if (directions.isEmpty()) return
+        if (_viewOnly.value || directions.isEmpty()) return
         recordPointer(fbX, fbY)
         val p = _pointerState.value
         rfbClient.sendScrollWheel(directions, p.x, p.y)
@@ -382,11 +532,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun sendSpecialKey(keySym: Int) {
+        if (_viewOnly.value) return
         rfbClient.sendKeyTap(keySym)
         releaseActiveModifiers()
     }
 
     fun sendTypedText(text: String) {
+        if (_viewOnly.value) return
         for (ch in text) {
             val keySym = X11KeySyms.fromChar(ch) ?: continue
             rfbClient.sendKeyTap(keySym)

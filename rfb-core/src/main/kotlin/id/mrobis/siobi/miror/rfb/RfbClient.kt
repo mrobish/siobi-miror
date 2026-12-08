@@ -151,6 +151,13 @@ class RfbClient(
         }
     }
 
+    fun sendCutText(text: String) {
+        if (text.isEmpty()) return
+        enqueueWrite { out ->
+            RfbProtocolCodec.writeClientCutText(out, text)
+        }
+    }
+
     fun requestFullUpdate() {
         val w = framebuffer.width
         val h = framebuffer.height
