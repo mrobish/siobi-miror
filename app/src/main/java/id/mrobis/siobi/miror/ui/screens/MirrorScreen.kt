@@ -9,6 +9,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.HighQuality
@@ -59,7 +62,9 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -1199,6 +1204,7 @@ private fun MirrorTopBar(
     statsFps: Int = 0,
     modifier: Modifier = Modifier
 ) {
+    var showMore by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(22.dp),
@@ -1269,9 +1275,7 @@ private fun MirrorTopBar(
 
             // Baris 2: Pemilih mode (Sentuh / Mouse / Gulir) + aksi cepat scrollable horizontal
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -1340,79 +1344,6 @@ private fun MirrorTopBar(
                 )
 
                 CompactToolbarChip(
-                    label = "Lihat",
-                    highlighted = viewOnly,
-                    onClick = onToggleViewOnly,
-                    icon = Icons.Rounded.Visibility
-                )
-
-                CompactToolbarChip(
-                    label = "Clipboard",
-                    highlighted = false,
-                    onClick = onSendClipboard,
-                    icon = Icons.Rounded.ContentPaste
-                )
-
-                CompactToolbarChip(
-                    label = "Ctrl+Alt+Del",
-                    highlighted = false,
-                    onClick = {
-                        onShortcut(
-                            listOf(
-                                X11KeySyms.CONTROL_L,
-                                X11KeySyms.ALT_L,
-                                X11KeySyms.DELETE
-                            )
-                        )
-                    }
-                )
-
-                CompactToolbarChip(
-                    label = "Alt+Tab",
-                    highlighted = false,
-                    onClick = {
-                        onShortcut(listOf(X11KeySyms.ALT_L, X11KeySyms.TAB))
-                    }
-                )
-
-                CompactToolbarChip(
-                    label = "Super",
-                    highlighted = false,
-                    onClick = { onShortcut(listOf(X11KeySyms.SUPER_L)) }
-                )
-
-                CompactToolbarChip(
-                    label = "Foto",
-                    highlighted = false,
-                    onClick = onScreenshot,
-                    icon = Icons.Rounded.PhotoCamera
-                )
-
-                CompactToolbarChip(
-                    label = when (qualityMode) {
-                        0 -> "Jernih"
-                        2 -> "Hemat"
-                        else -> "Seimbang"
-                    },
-                    highlighted = qualityMode != 1,
-                    onClick = onCycleQuality,
-                    icon = Icons.Rounded.HighQuality
-                )
-
-                CompactToolbarChip(
-                    label = if (isRecording) "Stop Rekam" else "Rekam",
-                    highlighted = isRecording,
-                    onClick = onToggleRecording,
-                    icon = Icons.Rounded.FiberManualRecord
-                )
-
-                CompactToolbarChip(
-                    label = "$statsFps fps",
-                    highlighted = false,
-                    onClick = {}
-                )
-
-                CompactToolbarChip(
                     label = "Keyboard",
                     highlighted = false,
                     onClick = onOpenKeyboard,
@@ -1420,9 +1351,10 @@ private fun MirrorTopBar(
                 )
 
                 CompactToolbarChip(
-                    label = "Tombol",
-                    highlighted = showSpecialKeys,
-                    onClick = onToggleSpecialKeys
+                    label = "Lainnya",
+                    highlighted = viewOnly || isRecording,
+                    onClick = { showMore = true },
+                    icon = Icons.Rounded.MoreHoriz
                 )
 
                 if (connectionState is RfbConnectionState.Connected || connectionState is RfbConnectionState.Connecting) {
@@ -1433,14 +1365,151 @@ private fun MirrorTopBar(
                         icon = Icons.Rounded.LinkOff
                     )
                 }
-
-                CompactToolbarChip(
-                    label = "Sambung Ulang",
-                    highlighted = false,
-                    onClick = onReconnect,
-                    icon = Icons.Rounded.Refresh
-                )
             }
+        }
+    }
+
+    if (showMore) {
+        MirrorMoreSheet(
+            viewOnly = viewOnly,
+            qualityMode = qualityMode,
+            isRecording = isRecording,
+            showSpecialKeys = showSpecialKeys,
+            statsFps = statsFps,
+            onDismiss = { showMore = false },
+            onToggleViewOnly = onToggleViewOnly,
+            onSendClipboard = onSendClipboard,
+            onShortcut = onShortcut,
+            onScreenshot = onScreenshot,
+            onCycleQuality = onCycleQuality,
+            onToggleRecording = onToggleRecording,
+            onToggleSpecialKeys = onToggleSpecialKeys,
+            onReconnect = onReconnect,
+            onOpenGestureHelp = onOpenGestureHelp
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun MirrorMoreSheet(
+    viewOnly: Boolean,
+    qualityMode: Int,
+    isRecording: Boolean,
+    showSpecialKeys: Boolean,
+    statsFps: Int,
+    onDismiss: () -> Unit,
+    onToggleViewOnly: () -> Unit,
+    onSendClipboard: () -> Unit,
+    onShortcut: (List<Int>) -> Unit,
+    onScreenshot: () -> Unit,
+    onCycleQuality: () -> Unit,
+    onToggleRecording: () -> Unit,
+    onToggleSpecialKeys: () -> Unit,
+    onReconnect: () -> Unit,
+    onOpenGestureHelp: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = "Menu Mirror",
+                style = MaterialTheme.typography.titleLarge
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                maxItemsInEachRow = 4
+            ) {
+                MoreTile("Lihat", Icons.Rounded.Visibility, viewOnly) {
+                    onToggleViewOnly(); onDismiss()
+                }
+                MoreTile("Clipboard", Icons.Rounded.ContentPaste, false) {
+                    onSendClipboard(); onDismiss()
+                }
+                MoreTile("Foto", Icons.Rounded.PhotoCamera, false) {
+                    onScreenshot(); onDismiss()
+                }
+                MoreTile(
+                    when (qualityMode) {
+                        0 -> "Jernih"
+                        2 -> "Hemat"
+                        else -> "Seimbang"
+                    },
+                    Icons.Rounded.HighQuality,
+                    qualityMode != 1
+                ) { onCycleQuality() }
+                MoreTile(
+                    if (isRecording) "Stop Rekam" else "Rekam",
+                    Icons.Rounded.FiberManualRecord,
+                    isRecording
+                ) { onToggleRecording(); onDismiss() }
+                MoreTile("Tombol", Icons.Rounded.Keyboard, showSpecialKeys) {
+                    onToggleSpecialKeys(); onDismiss()
+                }
+                MoreTile("Ctrl+Alt+Del", Icons.Rounded.Keyboard, false) {
+                    onShortcut(
+                        listOf(X11KeySyms.CONTROL_L, X11KeySyms.ALT_L, X11KeySyms.DELETE)
+                    ); onDismiss()
+                }
+                MoreTile("Alt+Tab", Icons.Rounded.Keyboard, false) {
+                    onShortcut(listOf(X11KeySyms.ALT_L, X11KeySyms.TAB)); onDismiss()
+                }
+                MoreTile("Super", Icons.Rounded.Keyboard, false) {
+                    onShortcut(listOf(X11KeySyms.SUPER_L)); onDismiss()
+                }
+                MoreTile("Sambung Ulang", Icons.Rounded.Refresh, false) {
+                    onReconnect(); onDismiss()
+                }
+                MoreTile("Bantuan", Icons.AutoMirrored.Rounded.HelpOutline, false) {
+                    onOpenGestureHelp(); onDismiss()
+                }
+                MoreTile("$statsFps fps", Icons.Rounded.HighQuality, false) { }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun MoreTile(
+    label: String,
+    icon: ImageVector,
+    highlighted: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.width(82.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = if (highlighted) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        contentColor = if (highlighted) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
