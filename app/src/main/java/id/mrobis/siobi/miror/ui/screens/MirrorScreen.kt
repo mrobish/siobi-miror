@@ -353,6 +353,7 @@ fun MirrorScreen(
                         var isDragging = false
                         var isScrolling = false
                         var longPressTriggered = false
+                        var blockSelect = false
                         var lastSinglePos = downPos
 
                         var isMultiTouch = false
@@ -446,8 +447,17 @@ fun MirrorScreen(
                                 if (targetPt != null) {
                                     longPressTriggered = true
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onRightClick(targetPt.first, targetPt.second)
-                                    gestureHint = "Klik kanan"
+                                    if (mode == MirrorInputMode.TOUCH) {
+                                        // Seperti HP: tahan lalu geser untuk memblok.
+                                        blockSelect = true
+                                        isDragging = true
+                                        singleFingerStarted = true
+                                        onLeftDragStart(targetPt.first, targetPt.second)
+                                        gestureHint = "Blok: geser jari"
+                                    } else {
+                                        onRightClick(targetPt.first, targetPt.second)
+                                        gestureHint = "Klik kanan"
+                                    }
                                 }
                                 continue
                             }
@@ -685,8 +695,8 @@ fun MirrorScreen(
                                     singleFingerStarted = true
                                     when (mode) {
                                         MirrorInputMode.TOUCH -> {
-                                            isDragging = true
-                                            mapToFb(downPos)?.let { onLeftDragStart(it.x, it.y) }
+                                            // Seperti HP: geser 1 jari = scroll.
+                                            isScrolling = true
                                         }
 
                                         MirrorInputMode.SCROLL -> {
@@ -704,13 +714,31 @@ fun MirrorScreen(
                                 }
                             }
 
-                            if (singleFingerStarted && latestIsConnected && !longPressTriggered && change.positionChanged()) {
+                            if (singleFingerStarted && latestIsConnected && (!longPressTriggered || blockSelect) && change.positionChanged()) {
                                 when (mode) {
                                     MirrorInputMode.TOUCH -> {
-                                        if (isDragging) {
+                                        if (blockSelect && isDragging) {
                                             mapToFb(currentPos)?.let { onLeftDragMove(it.x, it.y) }
-                                            change.consume()
+                                        } else if (isScrolling) {
+                                            val anchor = scrollAnchorFb ?: mapToFb(currentPos)
+                                            if (anchor != null) {
+                                                if (delta.y != 0f) {
+                                                    val stepY = ScrollWheelMapper.accumulate(scrollAccY, delta.y)
+                                                    scrollAccY = stepY.remainingAccumulatorPx
+                                                    if (stepY.events.isNotEmpty()) {
+                                                        onScrollWheel(stepY.events, anchor.x, anchor.y)
+                                                    }
+                                                }
+                                                if (delta.x != 0f) {
+                                                    val stepX = ScrollWheelMapper.accumulateHorizontal(scrollAccX, delta.x)
+                                                    scrollAccX = stepX.remainingAccumulatorPx
+                                                    if (stepX.events.isNotEmpty()) {
+                                                        onScrollWheel(stepX.events, anchor.x, anchor.y)
+                                                    }
+                                                }
+                                            }
                                         }
+                                        change.consume()
                                     }
 
                                     MirrorInputMode.MOUSE -> {
@@ -1168,8 +1196,9 @@ private fun MirrorGestureHelpDialog(
                     active = currentMode == MirrorInputMode.TOUCH,
                     items = listOf(
                         "Ketuk 1 jari: klik kiri di titik sentuh.",
-                        "Tahan 1 jari (±0,5 detik): klik kanan di titik sentuh.",
-                        "Seret 1 jari: klik kiri dan seret (drag)."
+                        "Geser 1 jari: scroll seperti di HP.",
+                        "Tahan 1 jari (±0,5 detik) lalu geser: memblok teks seperti di HP.",
+                        "Ketuk 2 jari: klik kanan."
                     )
                 )
 
