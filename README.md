@@ -3,7 +3,7 @@
 Aplikasi Android VNC client pribadi milik Bos untuk menampilkan dan mengendalikan layar laptop **Windows** maupun **Linux** dari tablet Android melalui jaringan lokal (**LAN / Wi-Fi**) atau **Tailscale**.
 
 - **Nama aplikasi:** `siobi miror`
-- **Versi:** `1.6.1` (`versionCode = 11`)
+- **Versi:** `1.7.0` (`versionCode = 12`)
 - **Package / Application ID:** `id.mrobis.siobi.miror`
 - **Teknologi:** Kotlin + Jetpack Compose (Material 3), Gradle multi-modul (`:rfb-core` + `:app`)
 - **Target Android:** `minSdk 26` (Android 8.0+), `compileSdk 34`, `targetSdk 34`, JDK 17
@@ -219,3 +219,9 @@ Hak Cipta © 2026 mrobis Studio (Muhamad Robi Shaeri). Lihat LICENSE.
 
 - Bilah atas mirror diringkas: mode, Penuh, Keyboard, Lainnya, Putus.
   Aksi lain pindah ke menu bawah berbentuk petak, tanpa geser horizontal.
+
+
+## Pembaruan v1.7.0
+
+- Menu melayang transparan ala AssistiveTouch di layar mirror: seret untuk
+  pindah dan menempel ke tepi, ketuk untuk membuka petak aksi.

@@ -5,9 +5,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -42,6 +45,8 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.FiberManualRecord
@@ -81,6 +86,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -111,6 +119,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -908,6 +917,44 @@ fun MirrorScreen(
             }
         }
 
+
+        // Menu melayang transparan ala AssistiveTouch: seret untuk pindah, ketuk untuk buka.
+        FloatingMirrorMenu(
+            actions = listOf(
+                FloatingAction("Penuh", Icons.Rounded.Fullscreen, false) { fullscreen = true },
+                FloatingAction("Keyboard", Icons.Rounded.Keyboard, false) {
+                    focusRequester.requestFocus()
+                    keyboardController?.show()
+                },
+                FloatingAction("Lihat", Icons.Rounded.Visibility, viewOnly) { onToggleViewOnly() },
+                FloatingAction("Clipboard", Icons.Rounded.ContentPaste, false) { onSendClipboard() },
+                FloatingAction("Foto", Icons.Rounded.PhotoCamera, false) { onScreenshot() },
+                FloatingAction(
+                    if (isRecording) "Stop Rekam" else "Rekam",
+                    Icons.Rounded.FiberManualRecord,
+                    isRecording
+                ) { onToggleRecording() },
+                FloatingAction(
+                    when (qualityMode) {
+                        0 -> "Jernih"
+                        2 -> "Hemat"
+                        else -> "Seimbang"
+                    },
+                    Icons.Rounded.HighQuality,
+                    qualityMode != 1
+                ) { onCycleQuality() },
+                FloatingAction("Tombol", Icons.Rounded.Keyboard, showSpecialKeys) {
+                    showSpecialKeys = !showSpecialKeys
+                },
+                FloatingAction(
+                    if (showTopBar) "Sembunyi Bar" else "Tampil Bar",
+                    Icons.Rounded.ExpandLess,
+                    false
+                ) { showTopBar = !showTopBar },
+                FloatingAction("Putus", Icons.Rounded.LinkOff, false) { onDisconnect() }
+            )
+        )
+
         // Area bawah: petunjuk singkat pertama masuk + bilah tombol khusus
         Column(
             modifier = Modifier
@@ -1387,6 +1434,146 @@ private fun MirrorTopBar(
             onReconnect = onReconnect,
             onOpenGestureHelp = onOpenGestureHelp
         )
+    }
+}
+
+
+private data class FloatingAction(
+    val label: String,
+    val icon: ImageVector,
+    val highlighted: Boolean,
+    val onClick: () -> Unit
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
+    val density = LocalDensity.current
+    var expanded by remember { mutableStateOf(false) }
+    var offsetX by remember { mutableFloatStateOf(-1f) }
+    var offsetY by remember { mutableFloatStateOf(220f) }
+    var dragging by remember { mutableStateOf(false) }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val maxX = with(density) { maxWidth.toPx() }
+        val maxY = with(density) { maxHeight.toPx() }
+        val buttonSize = with(density) { 58.dp.toPx() }
+        if (offsetX < 0f) offsetX = maxX - buttonSize - with(density) { 14.dp.toPx() }
+
+        if (expanded) {
+            val panelWidth = with(density) { 276.dp.toPx() }
+            val panelX = (offsetX + buttonSize - panelWidth)
+                .coerceIn(8f, (maxX - panelWidth - 8f).coerceAtLeast(8f))
+            val panelY = (offsetY + buttonSize + 10f)
+                .coerceIn(8f, (maxY - with(density) { 320.dp.toPx() }).coerceAtLeast(8f))
+            Surface(
+                modifier = Modifier
+                    .offset { IntOffset(panelX.roundToInt(), panelY.roundToInt()) }
+                    .width(276.dp)
+                    .alpha(0.96f),
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = 16.dp,
+                color = Color(0xF0121E24),
+                contentColor = Color.White
+            ) {
+                FlowRow(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    maxItemsInEachRow = 3
+                ) {
+                    actions.forEach { action ->
+                        Surface(
+                            onClick = {
+                                action.onClick()
+                                expanded = false
+                            },
+                            modifier = Modifier.width(80.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (action.highlighted) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color(0x2EFFFFFF)
+                            },
+                            contentColor = Color.White
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(23.dp)
+                                )
+                                Text(
+                                    text = action.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
+                .size(58.dp)
+                .alpha(if (expanded || dragging) 0.98f else 0.62f)
+                .shadow(12.dp, CircleShape)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary,
+                            Color(0xFF14A3B8)
+                        )
+                    )
+                )
+                .pointerInput(maxX, maxY) {
+                    var totalDrag = 0f
+                    detectDragGestures(
+                        onDragStart = {
+                            dragging = true
+                            totalDrag = 0f
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            if (totalDrag < 24f) {
+                                expanded = !expanded
+                            } else {
+                                // Menempel ke tepi terdekat.
+                                offsetX = if (offsetX + buttonSize / 2 < maxX / 2) {
+                                    with(density) { 10.dp.toPx() }
+                                } else {
+                                    maxX - buttonSize - with(density) { 10.dp.toPx() }
+                                }
+                            }
+                        },
+                        onDragCancel = { dragging = false }
+                    ) { change, dragAmount ->
+                        change.consume()
+                        totalDrag += kotlin.math.abs(dragAmount.x) + kotlin.math.abs(dragAmount.y)
+                        offsetX = (offsetX + dragAmount.x)
+                            .coerceIn(0f, (maxX - buttonSize).coerceAtLeast(0f))
+                        offsetY = (offsetY + dragAmount.y)
+                            .coerceIn(0f, (maxY - buttonSize).coerceAtLeast(0f))
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.Close else Icons.Rounded.Apps,
+                contentDescription = "Menu melayang",
+                tint = Color.White,
+                modifier = Modifier.size(27.dp)
+            )
+        }
     }
 }
 
