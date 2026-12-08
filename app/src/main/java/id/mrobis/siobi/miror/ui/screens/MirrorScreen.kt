@@ -982,6 +982,36 @@ fun MirrorScreen(
                     focusRequester.requestFocus()
                     keyboardController?.show()
                 },
+                FloatingAction("Esc", Icons.Rounded.Keyboard, false, keepOpen = true) {
+                    onSpecialKey(X11KeySyms.ESCAPE)
+                },
+                FloatingAction("Tab", Icons.Rounded.Keyboard, false, keepOpen = true) {
+                    onSpecialKey(X11KeySyms.TAB)
+                },
+                FloatingAction("Ctrl", Icons.Rounded.Keyboard, ctrlActive, keepOpen = true) {
+                    onToggleCtrl()
+                },
+                FloatingAction("Alt", Icons.Rounded.Keyboard, altActive, keepOpen = true) {
+                    onToggleAlt()
+                },
+                FloatingAction("Enter", Icons.Rounded.Keyboard, false, keepOpen = true) {
+                    onSpecialKey(X11KeySyms.RETURN)
+                },
+                FloatingAction("Hapus", Icons.Rounded.Keyboard, false, keepOpen = true) {
+                    onSpecialKey(X11KeySyms.BACKSPACE)
+                },
+                FloatingAction("Kiri", Icons.Rounded.Keyboard, false, keepOpen = true) {
+                    onSpecialKey(X11KeySyms.LEFT)
+                },
+                FloatingAction("Atas", Icons.Rounded.Keyboard, false, keepOpen = true) {
+                    onSpecialKey(X11KeySyms.UP)
+                },
+                FloatingAction("Bawah", Icons.Rounded.Keyboard, false, keepOpen = true) {
+                    onSpecialKey(X11KeySyms.DOWN)
+                },
+                FloatingAction("Kanan", Icons.Rounded.Keyboard, false, keepOpen = true) {
+                    onSpecialKey(X11KeySyms.RIGHT)
+                },
                 FloatingAction("Lihat", Icons.Rounded.Visibility, viewOnly) { onToggleViewOnly() },
                 FloatingAction("Clipboard", Icons.Rounded.ContentPaste, false) { onSendClipboard() },
                 FloatingAction("Foto", Icons.Rounded.PhotoCamera, false) { onScreenshot() },
@@ -1031,7 +1061,7 @@ fun MirrorScreen(
                 )
             }
 
-            if (showSpecialKeys && !fullscreen && connectionState is RfbConnectionState.Connected) {
+            if (showSpecialKeys && connectionState is RfbConnectionState.Connected) {
                 SpecialKeysBar(
                     ctrlActive = ctrlActive,
                     altActive = altActive,
@@ -1529,6 +1559,7 @@ private data class FloatingAction(
     val label: String,
     val icon: ImageVector,
     val highlighted: Boolean,
+    val keepOpen: Boolean = false,
     val onClick: () -> Unit
 )
 
@@ -1549,15 +1580,15 @@ private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
         if (offsetY < 0f) offsetY = maxY * 0.55f
 
         if (expanded) {
-            val panelWidth = with(density) { 276.dp.toPx() }
+            val panelWidth = with(density) { 340.dp.toPx() }
             val panelX = (offsetX + buttonSize - panelWidth)
                 .coerceIn(8f, (maxX - panelWidth - 8f).coerceAtLeast(8f))
             val panelY = (offsetY + buttonSize + 10f)
-                .coerceIn(8f, (maxY - with(density) { 320.dp.toPx() }).coerceAtLeast(8f))
+                .coerceIn(8f, (maxY - with(density) { 480.dp.toPx() }).coerceAtLeast(8f))
             Surface(
                 modifier = Modifier
                     .offset { IntOffset(panelX.roundToInt(), panelY.roundToInt()) }
-                    .width(276.dp)
+                    .width(340.dp)
                     .alpha(0.96f),
                 shape = RoundedCornerShape(24.dp),
                 shadowElevation = 16.dp,
@@ -1568,15 +1599,15 @@ private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
                     modifier = Modifier.padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    maxItemsInEachRow = 3
+                    maxItemsInEachRow = 4
                 ) {
                     actions.forEach { action ->
                         Surface(
                             onClick = {
                                 action.onClick()
-                                expanded = false
+                                if (!action.keepOpen) expanded = false
                             },
-                            modifier = Modifier.width(80.dp),
+                            modifier = Modifier.width(74.dp),
                             shape = RoundedCornerShape(16.dp),
                             color = if (action.highlighted) {
                                 MaterialTheme.colorScheme.primary
