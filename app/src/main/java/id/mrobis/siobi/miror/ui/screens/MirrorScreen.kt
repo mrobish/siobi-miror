@@ -959,14 +959,16 @@ fun MirrorScreen(
                     }
                 },
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(10.dp)
-                    .alpha(0.85f)
+                    .padding(8.dp)
+                    .size(40.dp)
+                    .alpha(0.6f)
             ) {
                 Icon(
                     imageVector = if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.ExpandMore,
-                    contentDescription = if (fullscreen) "Keluar fullscreen" else "Tampilkan bilah kontrol"
+                    contentDescription = if (fullscreen) "Keluar fullscreen" else "Tampilkan bilah kontrol",
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -1536,7 +1538,7 @@ private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
     val density = LocalDensity.current
     var expanded by remember { mutableStateOf(false) }
     var offsetX by remember { mutableFloatStateOf(-1f) }
-    var offsetY by remember { mutableFloatStateOf(220f) }
+    var offsetY by remember { mutableFloatStateOf(-1f) }
     var dragging by remember { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -1544,6 +1546,7 @@ private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
         val maxY = with(density) { maxHeight.toPx() }
         val buttonSize = with(density) { 58.dp.toPx() }
         if (offsetX < 0f) offsetX = maxX - buttonSize - with(density) { 14.dp.toPx() }
+        if (offsetY < 0f) offsetY = maxY * 0.55f
 
         if (expanded) {
             val panelWidth = with(density) { 276.dp.toPx() }
