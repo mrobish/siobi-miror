@@ -143,11 +143,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onCursorUpdated = { shape -> publishCursorShape(shape) }
     )
 
-    init {
-        startHostOnlinePolling()
-        startAutoReconnect()
-    }
-
     private fun startHostOnlinePolling() {
         viewModelScope.launch {
             while (isActive) {
@@ -254,6 +249,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun currentFrameBitmap(): Bitmap? = _frameState.value.bitmap
 
     val connectionState: StateFlow<RfbConnectionState> = rfbClient.state
+
+    init {
+        startHostOnlinePolling()
+        startAutoReconnect()
+    }
+
 
     fun selectHost(hostId: String?) {
         _selectedHostId.value = hostId
