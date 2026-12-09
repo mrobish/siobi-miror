@@ -19,6 +19,29 @@ function Write-Warn([string]$Text) {
     Write-Host '      !   ' -ForegroundColor Yellow -NoNewline
     Write-Host $Text -ForegroundColor Yellow
 }
+function Unduh-Cepat([string]$Url, [string]$OutFile) {
+    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        $oldPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & curl.exe -L --fail -o $OutFile $Url
+            $curlExitCode = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $oldPreference
+        }
+        if ($curlExitCode -eq 0 -and (Test-Path $OutFile)) {
+            return
+        }
+        Remove-Item $OutFile -Force -ErrorAction SilentlyContinue
+    }
+    $oldProgressPreference = $ProgressPreference
+    try {
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -Uri $Url -OutFile $OutFile -UseBasicParsing
+    } finally {
+        $ProgressPreference = $oldProgressPreference
+    }
+}
 
 # --- Minta hak administrator bila belum ---
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -74,7 +97,7 @@ $url = "https://www.tightvnc.com/download/$version/tightvnc-$version-gpl-setup-$
 $msi = Join-Path $env:TEMP "tightvnc-$version-setup-$arch.msi"
 
 Write-Step '2/5' "Unduh TightVNC $version dari tightvnc.com"
-Invoke-WebRequest -Uri $url -OutFile $msi -UseBasicParsing
+Unduh-Cepat $url $msi
 
 # --- Periksa tanda tangan digital installer ---
 $signature = Get-AuthenticodeSignature -FilePath $msi
@@ -133,7 +156,7 @@ if ($wantTailscale -notmatch '^[nN]') {
             $tsUrl = "https://pkgs.tailscale.com/stable/tailscale-setup-latest-$tsArch.msi"
             $tsMsi = Join-Path $env:TEMP "tailscale-setup-latest-$tsArch.msi"
             Write-Host '      Mengunduh Tailscale dari pkgs.tailscale.com...' -ForegroundColor Gray
-            Invoke-WebRequest -Uri $tsUrl -OutFile $tsMsi -UseBasicParsing
+            Unduh-Cepat $tsUrl $tsMsi
             $tsSignature = Get-AuthenticodeSignature -FilePath $tsMsi
             if ($tsSignature.Status -ne 'Valid') {
                 Remove-Item $tsMsi -Force -ErrorAction SilentlyContinue
