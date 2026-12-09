@@ -139,6 +139,28 @@ New-NetFirewallRule -DisplayName 'siobi miror VNC' `
 Write-Step '4/5' 'Atur firewall'
 Write-Ok 'Port 5900 hanya untuk jaringan lokal dan Tailscale.'
 
+# --- Profil jaringan: aturan di atas hanya berlaku untuk profil Private ---
+# Profil Public fisik yang aktif diubah ke Private agar port 5900 bisa dipindai.
+# Antarmuka Tailscale dilewati. Kegagalan di sini tidak membatalkan pemasangan.
+try {
+    $profilDiubah = $false
+    foreach ($profil in @(Get-NetConnectionProfile -ErrorAction Stop)) {
+        if ($profil.InterfaceAlias -like '*Tailscale*' -or $profil.Name -like '*Tailscale*') {
+            continue
+        }
+        if ($profil.NetworkCategory.ToString() -eq 'Public') {
+            Set-NetConnectionProfile -InterfaceIndex $profil.InterfaceIndex -NetworkCategory Private -ErrorAction Stop
+            $profilDiubah = $true
+            Write-Ok "Profil jaringan '$($profil.Name)' diubah dari Public ke Private agar port 5900 bisa dipindai."
+        }
+    }
+    if (-not $profilDiubah) {
+        Write-Ok 'Tidak ada profil jaringan Public aktif yang perlu diubah. Profil Tailscale dilewati.'
+    }
+} catch {
+    Write-Warn "Profil jaringan tidak bisa diubah otomatis: $($_.Exception.Message) Ubah manual ke Private di Pengaturan Windows bila VNC belum bisa dipindai dari jaringan lokal. Pemasangan tetap dilanjutkan."
+}
+
 # --- Tailscale (pilihan): pasang bila belum ada, lalu aktifkan ---
 # Kegagalan di tahap ini tidak membatalkan server VNC yang sudah terpasang.
 $tailscaleIp = $null
