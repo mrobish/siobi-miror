@@ -4,6 +4,21 @@
 # Hak Cipta (c) 2026 mrobis Studio.
 
 $ErrorActionPreference = 'Stop'
+$Host.UI.RawUI.WindowTitle = 'siobi miror - mrobis Studio'
+
+function Write-Step([string]$Number, [string]$Text) {
+    Write-Host ''
+    Write-Host "  [$Number] " -ForegroundColor Cyan -NoNewline
+    Write-Host $Text -ForegroundColor White
+}
+function Write-Ok([string]$Text) {
+    Write-Host '      OK  ' -ForegroundColor Green -NoNewline
+    Write-Host $Text -ForegroundColor Gray
+}
+function Write-Warn([string]$Text) {
+    Write-Host '      !   ' -ForegroundColor Yellow -NoNewline
+    Write-Host $Text -ForegroundColor Yellow
+}
 
 # --- Minta hak administrator bila belum ---
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -16,16 +31,24 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit
 }
 
+Clear-Host
 Write-Host ''
-Write-Host '=== Pasang server siobi miror untuk Windows ==='
-Write-Host 'Server VNC akan berjalan di belakang layar sebagai layanan Windows,'
-Write-Host 'otomatis menyala tiap komputer hidup. Port 5900 hanya dibuka untuk'
-Write-Host 'jaringan lokal dan Tailscale. Di akhir, skrip juga menawarkan'
-Write-Host 'memasang dan mengaktifkan Tailscale agar tablet bisa menyambung'
-Write-Host 'dari jaringan mana pun, termasuk lewat hotspot HP.'
+Write-Host '  +--------------------------------------------------------+' -ForegroundColor Cyan
+Write-Host '  |                                                        |' -ForegroundColor Cyan
+Write-Host '  |    m r o b i s   S t u d i o                           |' -ForegroundColor Cyan
+Write-Host '  |    s i o b i   m i r o r                               |' -ForegroundColor White
+Write-Host '  |                                                        |' -ForegroundColor Cyan
+Write-Host '  |    Pasang server untuk Windows                         |' -ForegroundColor Gray
+Write-Host '  |    Mirror layar komputer ini ke tablet Android         |' -ForegroundColor Gray
+Write-Host '  |                                                        |' -ForegroundColor Cyan
+Write-Host '  +--------------------------------------------------------+' -ForegroundColor Cyan
 Write-Host ''
+Write-Host '  Server berjalan di belakang layar sebagai layanan Windows,' -ForegroundColor Gray
+Write-Host '  otomatis menyala tiap komputer hidup. Port 5900 hanya' -ForegroundColor Gray
+Write-Host '  dibuka untuk jaringan lokal dan Tailscale.' -ForegroundColor Gray
 
 # --- Kata sandi VNC (maksimal 8 karakter yang dipakai protokol VNC) ---
+Write-Step '1/5' 'Buat kata sandi VNC'
 while ($true) {
     $secure1 = Read-Host 'Buat kata sandi VNC (6-8 karakter)' -AsSecureString
     $secure2 = Read-Host 'Ulangi kata sandi VNC' -AsSecureString
@@ -50,7 +73,7 @@ $arch = if ([Environment]::Is64BitOperatingSystem) { '64bit' } else { '32bit' }
 $url = "https://www.tightvnc.com/download/$version/tightvnc-$version-gpl-setup-$arch.msi"
 $msi = Join-Path $env:TEMP "tightvnc-$version-setup-$arch.msi"
 
-Write-Host "Mengunduh TightVNC $version dari tightvnc.com..."
+Write-Step '2/5' "Unduh TightVNC $version dari tightvnc.com"
 Invoke-WebRequest -Uri $url -OutFile $msi -UseBasicParsing
 
 # --- Periksa tanda tangan digital installer ---
@@ -59,10 +82,10 @@ if ($signature.Status -ne 'Valid') {
     Remove-Item $msi -Force -ErrorAction SilentlyContinue
     throw "Tanda tangan installer tidak valid ($($signature.Status)). Pemasangan dibatalkan."
 }
-Write-Host "Tanda tangan installer sah: $($signature.SignerCertificate.Subject)"
+Write-Ok "Tanda tangan installer sah: $($signature.SignerCertificate.Subject)"
 
 # --- Pasang diam-diam: hanya Server, sebagai layanan, tanpa pengecualian firewall bawaan ---
-Write-Host 'Memasang TightVNC Server...'
+Write-Step '3/5' 'Pasang TightVNC Server sebagai layanan latar'
 $msiArgs = @(
     '/i', "`"$msi`"", '/quiet', '/norestart',
     'ADDLOCAL=Server',
@@ -90,12 +113,14 @@ New-NetFirewallRule -DisplayName 'siobi miror VNC' `
     -Direction Inbound -Action Allow -Protocol TCP -LocalPort 5900 `
     -Profile Private `
     -RemoteAddress @('LocalSubnet', '100.64.0.0/10') | Out-Null
-Write-Host 'Firewall: port 5900 dibuka hanya untuk jaringan lokal dan Tailscale.'
+Write-Step '4/5' 'Atur firewall'
+Write-Ok 'Port 5900 hanya untuk jaringan lokal dan Tailscale.'
 
 # --- Tailscale (pilihan): pasang bila belum ada, lalu aktifkan ---
 # Kegagalan di tahap ini tidak membatalkan server VNC yang sudah terpasang.
 $tailscaleIp = $null
-$wantTailscale = Read-Host 'Pasang/aktifkan Tailscale juga? (Y/n)'
+Write-Step '5/5' 'Tailscale (agar bisa menyambung dari jaringan mana pun)'
+$wantTailscale = Read-Host '      Pasang/aktifkan Tailscale juga? (Y/n)'
 if ($wantTailscale -notmatch '^[nN]') {
     try {
         $tailscaleExe = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
@@ -107,15 +132,15 @@ if ($wantTailscale -notmatch '^[nN]') {
             }
             $tsUrl = "https://pkgs.tailscale.com/stable/tailscale-setup-latest-$tsArch.msi"
             $tsMsi = Join-Path $env:TEMP "tailscale-setup-latest-$tsArch.msi"
-            Write-Host 'Mengunduh Tailscale dari pkgs.tailscale.com...'
+            Write-Host '      Mengunduh Tailscale dari pkgs.tailscale.com...' -ForegroundColor Gray
             Invoke-WebRequest -Uri $tsUrl -OutFile $tsMsi -UseBasicParsing
             $tsSignature = Get-AuthenticodeSignature -FilePath $tsMsi
             if ($tsSignature.Status -ne 'Valid') {
                 Remove-Item $tsMsi -Force -ErrorAction SilentlyContinue
                 throw "Tanda tangan installer Tailscale tidak valid ($($tsSignature.Status))."
             }
-            Write-Host "Tanda tangan installer Tailscale sah: $($tsSignature.SignerCertificate.Subject)"
-            Write-Host 'Memasang Tailscale...'
+            Write-Ok "Tanda tangan installer Tailscale sah: $($tsSignature.SignerCertificate.Subject)"
+            Write-Host '      Memasang Tailscale...' -ForegroundColor Gray
             $tsProcess = Start-Process msiexec.exe -ArgumentList @(
                 '/i', "`"$tsMsi`"", '/quiet', '/norestart'
             ) -Wait -PassThru
@@ -130,12 +155,12 @@ if ($wantTailscale -notmatch '^[nN]') {
         }
         $tailscaleIp = (& $tailscaleExe ip -4 2>$null | Select-Object -First 1)
         if (-not $tailscaleIp) {
-            Write-Host 'Mengaktifkan Tailscale. Browser akan terbuka, login akun Tailscale Anda di sana.'
+            Write-Host '      Mengaktifkan Tailscale. Browser akan terbuka, login akun Tailscale Anda di sana.' -ForegroundColor Gray
             & $tailscaleExe up
             $tailscaleIp = (& $tailscaleExe ip -4 2>$null | Select-Object -First 1)
         }
         if ($tailscaleIp) {
-            Write-Host "Tailscale aktif. Alamat Tailscale komputer ini: $tailscaleIp" -ForegroundColor Green
+            Write-Ok "Tailscale aktif. Alamat Tailscale komputer ini: $tailscaleIp"
         } else {
             Write-Host 'Tailscale terpasang tetapi belum aktif. Jalankan "tailscale up" lalu login.' -ForegroundColor Yellow
         }
@@ -150,20 +175,25 @@ $listening = Get-NetTCPConnection -LocalPort 5900 -State Listen -ErrorAction Sil
 $service = Get-Service -Name tvnserver
 
 Write-Host ''
+Write-Host '  +--------------------------------------------------------+' -ForegroundColor Cyan
 if ($service.Status -eq 'Running' -and $listening) {
-    Write-Host 'Selesai. Server siobi miror berjalan di belakang layar.' -ForegroundColor Green
+    Write-Host '  |  SELESAI                                               |' -ForegroundColor Green
+    Write-Host '  |  Server siobi miror berjalan di belakang layar.        |' -ForegroundColor White
 } else {
-    Write-Host 'Terpasang, tetapi layanan belum terverifikasi berjalan. Coba restart komputer.' -ForegroundColor Yellow
+    Write-Host '  |  TERPASANG, BELUM TERVERIFIKASI                        |' -ForegroundColor Yellow
+    Write-Host '  |  Layanan belum terbukti berjalan. Coba restart.        |' -ForegroundColor White
 }
-
+Write-Host '  +--------------------------------------------------------+' -ForegroundColor Cyan
 Write-Host ''
-Write-Host 'Tambahkan host ini di aplikasi siobi miror pada tablet:'
+Write-Host '  Tambahkan host ini di aplikasi siobi miror pada tablet:' -ForegroundColor White
 $addresses = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
     Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' }
 foreach ($address in $addresses) {
     $kind = if ($address.IPAddress -like '100.*') { 'Tailscale' } else { 'jaringan lokal' }
-    Write-Host "  Alamat: $($address.IPAddress)   Port: 5900   ($kind)"
+    Write-Host "    Alamat: $($address.IPAddress)   Port: 5900   ($kind)" -ForegroundColor Cyan
 }
-Write-Host '  Kata sandi: yang baru Anda buat di atas.'
+Write-Host '    Kata sandi: yang baru Anda buat di atas.' -ForegroundColor Gray
 Write-Host ''
-Read-Host 'Tekan Enter untuk menutup'
+Write-Host '  mrobis Studio - since 2023' -ForegroundColor DarkGray
+Write-Host ''
+Read-Host '  Tekan Enter untuk menutup'
