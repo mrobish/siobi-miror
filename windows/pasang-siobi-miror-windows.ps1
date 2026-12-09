@@ -20,7 +20,9 @@ Write-Host ''
 Write-Host '=== Pasang server siobi miror untuk Windows ==='
 Write-Host 'Server VNC akan berjalan di belakang layar sebagai layanan Windows,'
 Write-Host 'otomatis menyala tiap komputer hidup. Port 5900 hanya dibuka untuk'
-Write-Host 'jaringan lokal dan Tailscale.'
+Write-Host 'jaringan lokal dan Tailscale. Di akhir, skrip juga menawarkan'
+Write-Host 'memasang dan mengaktifkan Tailscale agar tablet bisa menyambung'
+Write-Host 'dari jaringan mana pun, termasuk lewat hotspot HP.'
 Write-Host ''
 
 # --- Kata sandi VNC (maksimal 8 karakter yang dipakai protokol VNC) ---
@@ -89,6 +91,59 @@ New-NetFirewallRule -DisplayName 'siobi miror VNC' `
     -Profile Private `
     -RemoteAddress @('LocalSubnet', '100.64.0.0/10') | Out-Null
 Write-Host 'Firewall: port 5900 dibuka hanya untuk jaringan lokal dan Tailscale.'
+
+# --- Tailscale (pilihan): pasang bila belum ada, lalu aktifkan ---
+# Kegagalan di tahap ini tidak membatalkan server VNC yang sudah terpasang.
+$tailscaleIp = $null
+$wantTailscale = Read-Host 'Pasang/aktifkan Tailscale juga? (Y/n)'
+if ($wantTailscale -notmatch '^[nN]') {
+    try {
+        $tailscaleExe = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
+        if (-not (Test-Path $tailscaleExe)) {
+            $tsArch = switch ($env:PROCESSOR_ARCHITECTURE) {
+                'ARM64' { 'arm64' }
+                'x86'   { 'x86' }
+                default { 'amd64' }
+            }
+            $tsUrl = "https://pkgs.tailscale.com/stable/tailscale-setup-latest-$tsArch.msi"
+            $tsMsi = Join-Path $env:TEMP "tailscale-setup-latest-$tsArch.msi"
+            Write-Host 'Mengunduh Tailscale dari pkgs.tailscale.com...'
+            Invoke-WebRequest -Uri $tsUrl -OutFile $tsMsi -UseBasicParsing
+            $tsSignature = Get-AuthenticodeSignature -FilePath $tsMsi
+            if ($tsSignature.Status -ne 'Valid') {
+                Remove-Item $tsMsi -Force -ErrorAction SilentlyContinue
+                throw "Tanda tangan installer Tailscale tidak valid ($($tsSignature.Status))."
+            }
+            Write-Host "Tanda tangan installer Tailscale sah: $($tsSignature.SignerCertificate.Subject)"
+            Write-Host 'Memasang Tailscale...'
+            $tsProcess = Start-Process msiexec.exe -ArgumentList @(
+                '/i', "`"$tsMsi`"", '/quiet', '/norestart'
+            ) -Wait -PassThru
+            Remove-Item $tsMsi -Force -ErrorAction SilentlyContinue
+            if ($tsProcess.ExitCode -ne 0) {
+                throw "Pemasangan Tailscale gagal (kode $($tsProcess.ExitCode))."
+            }
+            Start-Sleep -Seconds 3
+        }
+        if (-not (Test-Path $tailscaleExe)) {
+            throw 'tailscale.exe tidak ditemukan sesudah pemasangan.'
+        }
+        $tailscaleIp = (& $tailscaleExe ip -4 2>$null | Select-Object -First 1)
+        if (-not $tailscaleIp) {
+            Write-Host 'Mengaktifkan Tailscale. Browser akan terbuka, login akun Tailscale Anda di sana.'
+            & $tailscaleExe up
+            $tailscaleIp = (& $tailscaleExe ip -4 2>$null | Select-Object -First 1)
+        }
+        if ($tailscaleIp) {
+            Write-Host "Tailscale aktif. Alamat Tailscale komputer ini: $tailscaleIp" -ForegroundColor Green
+        } else {
+            Write-Host 'Tailscale terpasang tetapi belum aktif. Jalankan "tailscale up" lalu login.' -ForegroundColor Yellow
+        }
+    } catch {
+        Write-Host "Tahap Tailscale gagal: $($_.Exception.Message)" -ForegroundColor Yellow
+        Write-Host 'Server VNC tetap terpasang. Tailscale bisa dipasang manual dari tailscale.com/download/windows.' -ForegroundColor Yellow
+    }
+}
 
 # --- Verifikasi layanan mendengarkan ---
 $listening = Get-NetTCPConnection -LocalPort 5900 -State Listen -ErrorAction SilentlyContinue
