@@ -154,76 +154,143 @@ func (s *server) handle(conn net.Conn) error {
 	useZRLE := false
 	useCopyRect := false
 	zrle := newZrleEncoder()
-	for {
-		msgType := make([]byte, 1)
-		if _, err := io.ReadFull(r, msgType); err != nil {
-			return err
+
+	// Pesan klien dibaca goroutine terpisah. Permintaan update yang
+	// menumpuk saat server sibuk dibuang, server selalu melompat ke
+	// gambar terbaru, tidak memutar antrean gambar basi.
+	type clientEvent struct {
+		kind        byte // 2=SetEncodings, 3=UpdateRequest
+		encodings   []int32
+		incremental bool
+		err         error
+	}
+	events := make(chan clientEvent, 64)
+	go func() {
+		for {
+			msgType := make([]byte, 1)
+			if _, err := io.ReadFull(r, msgType); err != nil {
+				events <- clientEvent{err: err}
+				return
+			}
+			switch msgType[0] {
+			case 0: // SetPixelFormat
+				if _, err := io.ReadFull(r, make([]byte, 19)); err != nil {
+					events <- clientEvent{err: err}
+					return
+				}
+			case 2: // SetEncodings
+				head := make([]byte, 3)
+				if _, err := io.ReadFull(r, head); err != nil {
+					events <- clientEvent{err: err}
+					return
+				}
+				count := int(binary.BigEndian.Uint16(head[1:3]))
+				raw := make([]byte, count*4)
+				if _, err := io.ReadFull(r, raw); err != nil {
+					events <- clientEvent{err: err}
+					return
+				}
+				encodings := make([]int32, count)
+				for i := 0; i < count; i++ {
+					encodings[i] = int32(binary.BigEndian.Uint32(raw[i*4:]))
+				}
+				events <- clientEvent{kind: 2, encodings: encodings}
+			case 3: // FramebufferUpdateRequest
+				req := make([]byte, 9)
+				if _, err := io.ReadFull(r, req); err != nil {
+					events <- clientEvent{err: err}
+					return
+				}
+				events <- clientEvent{kind: 3, incremental: req[0] != 0}
+			case 4: // KeyEvent: view-only, ignore.
+				if _, err := io.ReadFull(r, make([]byte, 7)); err != nil {
+					events <- clientEvent{err: err}
+					return
+				}
+			case 5: // PointerEvent: view-only, ignore.
+				if _, err := io.ReadFull(r, make([]byte, 5)); err != nil {
+					events <- clientEvent{err: err}
+					return
+				}
+			case 6: // ClientCutText
+				head := make([]byte, 7)
+				if _, err := io.ReadFull(r, head); err != nil {
+					events <- clientEvent{err: err}
+					return
+				}
+				length := binary.BigEndian.Uint32(head[3:7])
+				if length > 1<<20 {
+					events <- clientEvent{err: errors.New("clipboard terlalu besar")}
+					return
+				}
+				if _, err := io.CopyN(io.Discard, r, int64(length)); err != nil {
+					events <- clientEvent{err: err}
+					return
+				}
+			default:
+				events <- clientEvent{err: fmt.Errorf("pesan klien tidak dikenal: %d", msgType[0])}
+				return
+			}
 		}
-		switch msgType[0] {
-		case 0: // SetPixelFormat
-			if _, err := io.ReadFull(r, make([]byte, 19)); err != nil {
-				return err
-			}
-		case 2: // SetEncodings
-			head := make([]byte, 3)
-			if _, err := io.ReadFull(r, head); err != nil {
-				return err
-			}
-			count := int(binary.BigEndian.Uint16(head[1:3]))
-			encodings := make([]byte, count*4)
-			if _, err := io.ReadFull(r, encodings); err != nil {
-				return err
-			}
-			useZRLE = false
-			useCopyRect = false
-			for i := 0; i < count; i++ {
-				switch int32(binary.BigEndian.Uint32(encodings[i*4:])) {
+	}()
+
+	for {
+		ev := <-events
+		if ev.err != nil {
+			return ev.err
+		}
+		if ev.kind == 2 {
+			useZRLE, useCopyRect = false, false
+			for _, enc := range ev.encodings {
+				switch enc {
 				case 16:
 					useZRLE = true
 				case 1:
 					useCopyRect = true
 				}
 			}
-		case 3: // FramebufferUpdateRequest
-			req := make([]byte, 9)
-			if _, err := io.ReadFull(r, req); err != nil {
-				return err
-			}
-			incremental := req[0] != 0
-			current, err := s.waitFrame(previous, incremental)
-			if err != nil {
-				return err
-			}
-			if err := writeUpdate(bw, previous, current, incremental, useZRLE, useCopyRect, zrle); err != nil {
-				return err
-			}
-			if err := bw.Flush(); err != nil {
-				return err
-			}
-			previous = current.frame
-		case 4: // KeyEvent: view-only, ignore.
-			if _, err := io.ReadFull(r, make([]byte, 7)); err != nil {
-				return err
-			}
-		case 5: // PointerEvent: view-only, ignore.
-			if _, err := io.ReadFull(r, make([]byte, 5)); err != nil {
-				return err
-			}
-		case 6: // ClientCutText
-			head := make([]byte, 7)
-			if _, err := io.ReadFull(r, head); err != nil {
-				return err
-			}
-			length := binary.BigEndian.Uint32(head[3:7])
-			if length > 1<<20 {
-				return errors.New("clipboard terlalu besar")
-			}
-			if _, err := io.CopyN(io.Discard, r, int64(length)); err != nil {
-				return err
-			}
-		default:
-			return fmt.Errorf("pesan klien tidak dikenal: %d", msgType[0])
+			continue
 		}
+		// Buang permintaan basi yang menumpuk; pakai yang terbaru.
+		// Permintaan non-incremental di antaranya tetap dihormati.
+		incremental := ev.incremental
+	drain:
+		for {
+			select {
+			case next := <-events:
+				if next.err != nil {
+					return next.err
+				}
+				if next.kind == 2 {
+					useZRLE, useCopyRect = false, false
+					for _, enc := range next.encodings {
+						switch enc {
+						case 16:
+							useZRLE = true
+						case 1:
+							useCopyRect = true
+						}
+					}
+					continue
+				}
+				if !next.incremental {
+					incremental = false
+				}
+			default:
+				break drain
+			}
+		}
+		current, err := s.waitFrame(previous, incremental)
+		if err != nil {
+			return err
+		}
+		if err := writeUpdate(bw, previous, current, incremental, useZRLE, useCopyRect, zrle); err != nil {
+			return err
+		}
+		if err := bw.Flush(); err != nil {
+			return err
+		}
+		previous = current.frame
 	}
 }
 
