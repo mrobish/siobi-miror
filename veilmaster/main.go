@@ -31,7 +31,7 @@ type server struct {
 }
 
 func main() {
-	addr := flag.String("addr", "0.0.0.0:5900", "alamat dengar, contoh 0.0.0.0:5900")
+	addr := flag.String("addr", "0.0.0.0:5910", "alamat dengar, contoh 0.0.0.0:5910")
 	flag.Parse()
 
 	password := os.Getenv("VEILMASTER_PASSWORD")
