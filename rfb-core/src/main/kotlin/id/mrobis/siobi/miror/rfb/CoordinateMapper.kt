@@ -2,6 +2,17 @@ package id.mrobis.siobi.miror.rfb
 
 import kotlin.math.floor
 
+/**
+ * Cara gambar desktop menyesuaikan viewport HP/tablet.
+ * - [FIT]: perbandingan asli dipertahankan; mungkin ada hitam di sisi (letterbox/pillarbox).
+ * - [FILL]: gambar ditarik dinamis memenuhi seluruh layar; satu desktop tetap utuh
+ *   tanpa hitam di sisi, tetapi perbandingan gambar mengikuti layar perangkat.
+ */
+enum class ViewportFitMode {
+    FIT,
+    FILL
+}
+
 data class FramebufferPoint(
     val x: Int,
     val y: Int
@@ -24,7 +35,8 @@ data class ViewportLayout(
 
 /**
  * Memetakan koordinat sentuh pada viewport (tablet landscape/portrait, dengan
- * fit-center letterbox, pinch-zoom, dan pan) ke koordinat piksel framebuffer VNC.
+ * fit-center letterbox atau fill dinamis memenuhi layar, pinch-zoom, dan pan)
+ * ke koordinat piksel framebuffer VNC.
  */
 object CoordinateMapper {
 
@@ -38,7 +50,8 @@ object CoordinateMapper {
         fbHeight: Int,
         scale: Float = 1.0f,
         panX: Float = 0f,
-        panY: Float = 0f
+        panY: Float = 0f,
+        fitMode: ViewportFitMode = ViewportFitMode.FIT
     ): ViewportLayout {
         if (viewWidth <= 0f || viewHeight <= 0f || fbWidth <= 0 || fbHeight <= 0) {
             return ViewportLayout(0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f)
@@ -50,7 +63,12 @@ object CoordinateMapper {
 
         val baseWidth: Float
         val baseHeight: Float
-        if (viewAspect > fbAspect) {
+        if (fitMode == ViewportFitMode.FILL) {
+            // Dinamis penuh: desktop utuh ditarik memenuhi layar perangkat,
+            // tanpa letterbox/pillarbox, apa pun perbandingan layarnya.
+            baseWidth = viewWidth
+            baseHeight = viewHeight
+        } else if (viewAspect > fbAspect) {
             // Viewport lebih lebar dari framebuffer (pillarbox kiri/kanan)
             baseHeight = viewHeight
             baseWidth = viewHeight * fbAspect
@@ -117,12 +135,13 @@ object CoordinateMapper {
         fbHeight: Int,
         scale: Float = 1.0f,
         panX: Float = 0f,
-        panY: Float = 0f
+        panY: Float = 0f,
+        fitMode: ViewportFitMode = ViewportFitMode.FIT
     ): FramebufferPoint? {
         if (viewWidth <= 0f || viewHeight <= 0f || fbWidth <= 0 || fbHeight <= 0) {
             return null
         }
-        val layout = computeLayout(viewWidth, viewHeight, fbWidth, fbHeight, scale, panX, panY)
+        val layout = computeLayout(viewWidth, viewHeight, fbWidth, fbHeight, scale, panX, panY, fitMode)
         if (layout.scaledWidth <= 0f || layout.scaledHeight <= 0f) return null
 
         val normX = (touchX - layout.left) / layout.scaledWidth
@@ -158,7 +177,8 @@ object CoordinateMapper {
         panDeltaX: Float = 0f,
         panDeltaY: Float = 0f,
         focalX: Float = viewWidth / 2f,
-        focalY: Float = viewHeight / 2f
+        focalY: Float = viewHeight / 2f,
+        fitMode: ViewportFitMode = ViewportFitMode.FIT
     ): ViewportLayout {
         if (viewWidth <= 0f || viewHeight <= 0f || fbWidth <= 0 || fbHeight <= 0) {
             return ViewportLayout(0f, 0f, 0f, 0f, 0f, 0f, currentScale.coerceIn(MIN_SCALE, MAX_SCALE), currentPanX, currentPanY)
@@ -188,7 +208,8 @@ object CoordinateMapper {
             fbHeight = fbHeight,
             scale = targetScale,
             panX = nextPanX,
-            panY = nextPanY
+            panY = nextPanY,
+            fitMode = fitMode
         )
     }
 

@@ -28,12 +28,17 @@ data class SubnetScanPlan(
 
 /**
  * Pemindai server VNC di subnet Wi-Fi lokal (hanya alamat privat RFC1918, maksimal /24,
- * hanya port 5900). Pemindaian HANYA membaca banner RFB lalu segera menutup koneksi;
+ * port 5900 untuk VNC biasa dan 5910 untuk Veil Defender). Pemindaian HANYA membaca
+ * banner RFB lalu segera menutup koneksi;
  * tidak pernah mengirim permintaan autentikasi atau mencoba kata sandi.
  */
 object VncNetworkScanner {
 
     const val VNC_PORT = 5900
+    const val VEIL_DEFENDER_PORT = 5910
+
+    /** Port yang dipindai secara bawaan: VNC biasa dan Veil Defender. */
+    val SCAN_PORTS: List<Int> = listOf(VNC_PORT, VEIL_DEFENDER_PORT)
     const val DEFAULT_TIMEOUT_MS = 400
     const val DEFAULT_CONCURRENCY = 32
     const val MAX_PREFIX_HOSTS = 254
@@ -198,13 +203,15 @@ object VncNetworkScanner {
     }
 
     /**
-     * Memindai seluruh alamat dalam [plan] secara paralel dengan batas konkurensi [maxConcurrency].
-     * Selalu hanya memindai [VNC_PORT] (5900) secara bawaan dan dapat dibatalkan kapan saja
-     * melalui pembatalan coroutine.
+     * Memindai seluruh alamat dalam [plan] pada semua [ports] (bawaan 5900 dan 5910)
+     * secara paralel dengan batas konkurensi [maxConcurrency] untuk total seluruh
+     * percobaan, sehingga dua port tidak menggandakan beban jaringan. Kemajuan
+     * dilaporkan per percobaan (alamat x port). Dapat dibatalkan kapan saja melalui
+     * pembatalan coroutine. Hasil membawa port yang ditemukan pada tiap host.
      */
     suspend fun scanSubnet(
         plan: SubnetScanPlan,
-        port: Int = VNC_PORT,
+        ports: List<Int> = SCAN_PORTS,
         timeoutMs: Int = DEFAULT_TIMEOUT_MS,
         maxConcurrency: Int = DEFAULT_CONCURRENCY,
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -212,7 +219,8 @@ object VncNetworkScanner {
         onHostFound: (DiscoveredVncHost) -> Unit = {}
     ): List<DiscoveredVncHost> {
         val targets = plan.targets
-        val total = targets.size
+        val scanPorts = ports.distinct().filter { it in 1..65535 }
+        val total = targets.size * scanPorts.size
         onProgress(0, total)
         if (total == 0) return emptyList()
 
@@ -221,31 +229,54 @@ object VncNetworkScanner {
         val scannedCounter = AtomicInteger(0)
 
         return coroutineScope {
-            val jobs = targets.map { ip ->
-                async(ioDispatcher) {
-                    semaphore.withPermit {
-                        val found = try {
-                            withContext(ioDispatcher) {
-                                probeHost(ip = ip, port = port, timeoutMs = timeoutMs)
+            val jobs = targets.flatMap { ip ->
+                scanPorts.map { port ->
+                    async(ioDispatcher) {
+                        semaphore.withPermit {
+                            val found = try {
+                                withContext(ioDispatcher) {
+                                    probeHost(ip = ip, port = port, timeoutMs = timeoutMs)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
                             }
-                        } catch (e: CancellationException) {
-                            throw e
+                            if (found != null) {
+                                onHostFound(found)
+                            }
+                            val done = scannedCounter.incrementAndGet()
+                            onProgress(done, total)
+                            found
                         }
-                        if (found != null) {
-                            onHostFound(found)
-                        }
-                        val done = scannedCounter.incrementAndGet()
-                        onProgress(done, total)
-                        found
                     }
                 }
             }
 
             jobs.awaitAll()
                 .filterNotNull()
-                .sortedBy { host ->
-                    parseIpv4(host.ip)?.let { ipv4ToLong(it) } ?: Long.MAX_VALUE
-                }
+                .sortedWith(
+                    compareBy<DiscoveredVncHost> { host ->
+                        parseIpv4(host.ip)?.let { ipv4ToLong(it) } ?: Long.MAX_VALUE
+                    }.thenBy { it.port }
+                )
         }
     }
+
+    /** Kompatibilitas pemanggil lama yang memindai satu [port] saja. */
+    suspend fun scanSubnet(
+        plan: SubnetScanPlan,
+        port: Int,
+        timeoutMs: Int = DEFAULT_TIMEOUT_MS,
+        maxConcurrency: Int = DEFAULT_CONCURRENCY,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+        onProgress: (scanned: Int, total: Int) -> Unit = { _, _ -> },
+        onHostFound: (DiscoveredVncHost) -> Unit = {}
+    ): List<DiscoveredVncHost> = scanSubnet(
+        plan = plan,
+        ports = listOf(port),
+        timeoutMs = timeoutMs,
+        maxConcurrency = maxConcurrency,
+        ioDispatcher = ioDispatcher,
+        onProgress = onProgress,
+        onHostFound = onHostFound
+    )
 }

@@ -65,7 +65,7 @@ fun NetworkScanDialog(
             ) {
                 if (state.cidrLabel != null) {
                     Text(
-                        text = "Subnet ${state.cidrLabel} • Port ${VncNetworkScanner.VNC_PORT}",
+                        text = "Subnet ${state.cidrLabel} • Port ${VncNetworkScanner.SCAN_PORTS.joinToString(" & ")}",
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -82,7 +82,7 @@ fun NetworkScanDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "Memindai ${state.scannedCount} / ${state.totalCount} alamat...",
+                        text = "Memindai ${state.scannedCount} / ${state.totalCount} pemeriksaan (alamat × port)...",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -169,7 +169,7 @@ fun NetworkScanDialog(
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                     Text(
-                                        text = "Pastikan server VNC (wayvnc, TightVNC, atau x11vnc) sudah berjalan di port 5900, firewall mengizinkan LAN, dan router Wi-Fi tidak memisahkan antarperangkat.",
+                                        text = "Pastikan server VNC (wayvnc, TightVNC, atau x11vnc) sudah berjalan di port 5900 atau Veil Defender di port 5910, firewall mengizinkan LAN, dan router Wi-Fi tidak memisahkan antarperangkat.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
@@ -242,7 +242,11 @@ private fun DiscoveredHostItem(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "RFB ${host.rfbVersion}",
+                    text = if (host.port == VncNetworkScanner.VEIL_DEFENDER_PORT) {
+                        "Veil Defender • RFB ${host.rfbVersion}"
+                    } else {
+                        "RFB ${host.rfbVersion}"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1

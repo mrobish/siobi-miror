@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mouse
@@ -83,6 +84,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -130,6 +132,7 @@ import id.mrobis.siobi.miror.rfb.RfbConnectionState
 import id.mrobis.siobi.miror.rfb.ScrollDirection
 import id.mrobis.siobi.miror.rfb.ScrollWheelMapper
 import id.mrobis.siobi.miror.rfb.TwoFingerGesture
+import id.mrobis.siobi.miror.rfb.ViewportFitMode
 import id.mrobis.siobi.miror.rfb.TwoFingerGestureClassifier
 import id.mrobis.siobi.miror.rfb.TwoFingerGestureConfig
 import id.mrobis.siobi.miror.rfb.TwoFingerReleaseAction
@@ -215,6 +218,9 @@ fun MirrorScreen(
     }
     var fullscreen by remember { mutableStateOf(false) }
 
+    // Dinamis penuh (bawaan aktif): desktop utuh ditarik memenuhi layar HP/tablet
+    // tanpa hitam di sisi. Nonaktif = perbandingan asli (mungkin ada hitam di sisi).
+    var fillScreen by rememberSaveable { mutableStateOf(true) }
     var scale by remember { mutableFloatStateOf(1.0f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
@@ -278,6 +284,20 @@ fun MirrorScreen(
     val latestInputMode by rememberUpdatedState(inputMode)
     val latestPanMode by rememberUpdatedState(panMode)
     val latestIsConnected by rememberUpdatedState(connectionState is RfbConnectionState.Connected)
+    val latestFillScreen by rememberUpdatedState(fillScreen)
+
+    fun toggleFillScreen() {
+        fillScreen = !fillScreen
+        scale = 1.0f
+        panX = 0f
+        panY = 0f
+        panMode = false
+        gestureHint = if (fillScreen) {
+            "Penuhi layar: desktop utuh memenuhi layar"
+        } else {
+            "Utuh: perbandingan asli, mungkin ada hitam di sisi"
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -318,7 +338,8 @@ fun MirrorScreen(
                             fbHeight = latestFrame.height,
                             scale = scale,
                             panX = panX,
-                            panY = panY
+                            panY = panY,
+                            fitMode = if (latestFillScreen) ViewportFitMode.FILL else ViewportFitMode.FIT
                         )
 
                         fun applyViewZoomAndPan(zoomFactor: Float, panDelta: Offset, focal: Offset) {
@@ -339,7 +360,8 @@ fun MirrorScreen(
                                 panDeltaX = panDelta.x,
                                 panDeltaY = panDelta.y,
                                 focalX = focal.x,
-                                focalY = focal.y
+                                focalY = focal.y,
+                                fitMode = if (latestFillScreen) ViewportFitMode.FILL else ViewportFitMode.FIT
                             )
                             if (layout.scaledWidth > 0f && layout.scaledHeight > 0f) {
                                 scale = layout.scale
@@ -752,7 +774,8 @@ fun MirrorScreen(
                                                 fbHeight = fbH,
                                                 scale = scale,
                                                 panX = panX,
-                                                panY = panY
+                                                panY = panY,
+                                                fitMode = if (latestFillScreen) ViewportFitMode.FILL else ViewportFitMode.FIT
                                             )
                                             val baseRatio = if (layout.baseWidth > 0f) {
                                                 (fbW.toFloat() / layout.baseWidth) * 1.15f
@@ -816,7 +839,8 @@ fun MirrorScreen(
                         fbHeight = frameState.height,
                         scale = scale,
                         panX = panX,
-                        panY = panY
+                        panY = panY,
+                        fitMode = if (fillScreen) ViewportFitMode.FILL else ViewportFitMode.FIT
                     )
                     if (layout.scaledWidth > 0f && layout.scaledHeight > 0f) {
                         drawImage(
@@ -932,6 +956,8 @@ fun MirrorScreen(
                 onToggleSpecialKeys = { showSpecialKeys = !showSpecialKeys },
                 onHideTopBar = { showTopBar = false },
                 onFullscreen = { fullscreen = true },
+                fillScreen = fillScreen,
+                onToggleFillScreen = { toggleFillScreen() },
                 viewOnly = viewOnly,
                 onToggleViewOnly = onToggleViewOnly,
                 onSendClipboard = onSendClipboard,
@@ -977,7 +1003,8 @@ fun MirrorScreen(
         // Menu melayang transparan ala AssistiveTouch: seret untuk pindah, ketuk untuk buka.
         FloatingMirrorMenu(
             actions = listOf(
-                FloatingAction("Penuh", Icons.Rounded.Fullscreen, false) { fullscreen = true },
+                FloatingAction("Layar Penuh", Icons.Rounded.Fullscreen, false) { fullscreen = true },
+                FloatingAction("Penuhi", Icons.Rounded.AspectRatio, fillScreen) { toggleFillScreen() },
                 FloatingAction("Keyboard", Icons.Rounded.Keyboard, false) {
                     focusRequester.requestFocus()
                     keyboardController?.show()
@@ -1222,7 +1249,8 @@ private fun MirrorGestureHelpDialog(
                         "Ketuk 2 jari cepat: klik kanan (di titik tengah jari pada mode Sentuh/Gulir, atau di posisi kursor pada mode Mouse).",
                         "Geser 2 jari sejajar atas/bawah: scroll vertikal.",
                         "Geser 2 jari sejajar kiri/kanan: scroll horizontal.",
-                        "Saat sedang zoom, tombol Geser di bilah atas juga bisa dipakai untuk menggeser tampilan dengan 1 atau 2 jari."
+                        "Saat sedang zoom, tombol Geser di bilah atas juga bisa dipakai untuk menggeser tampilan dengan 1 atau 2 jari.",
+                        "Tombol Penuhi (aktif secara bawaan): desktop utuh ditarik dinamis memenuhi layar HP/tablet tanpa hitam di sisi. Matikan untuk perbandingan asli."
                     )
                 )
 
@@ -1351,6 +1379,8 @@ private fun MirrorTopBar(
     onToggleSpecialKeys: () -> Unit,
     onHideTopBar: () -> Unit,
     onFullscreen: () -> Unit,
+    fillScreen: Boolean = true,
+    onToggleFillScreen: () -> Unit = {},
     viewOnly: Boolean = false,
     onToggleViewOnly: () -> Unit = {},
     onSendClipboard: () -> Unit = {},
@@ -1442,7 +1472,9 @@ private fun MirrorTopBar(
 
             // Baris 2: Pemilih mode (Sentuh / Mouse / Gulir) + aksi cepat scrollable horizontal
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -1504,7 +1536,14 @@ private fun MirrorTopBar(
                 }
 
                 CompactToolbarChip(
-                    label = "Penuh",
+                    label = "Penuhi",
+                    highlighted = fillScreen,
+                    onClick = onToggleFillScreen,
+                    icon = Icons.Rounded.AspectRatio
+                )
+
+                CompactToolbarChip(
+                    label = "Layar Penuh",
                     highlighted = false,
                     onClick = onFullscreen,
                     icon = Icons.Rounded.Fullscreen
@@ -1539,6 +1578,8 @@ private fun MirrorTopBar(
     if (showMore) {
         MirrorMoreSheet(
             viewOnly = viewOnly,
+            fillScreen = fillScreen,
+            onToggleFillScreen = onToggleFillScreen,
             qualityMode = qualityMode,
             isRecording = isRecording,
             showSpecialKeys = showSpecialKeys,
@@ -1706,6 +1747,8 @@ private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
 @Composable
 private fun MirrorMoreSheet(
     viewOnly: Boolean,
+    fillScreen: Boolean = true,
+    onToggleFillScreen: () -> Unit = {},
     qualityMode: Int,
     isRecording: Boolean,
     showSpecialKeys: Boolean,
@@ -1740,6 +1783,9 @@ private fun MirrorMoreSheet(
             ) {
                 MoreTile("Lihat", Icons.Rounded.Visibility, viewOnly) {
                     onToggleViewOnly(); onDismiss()
+                }
+                MoreTile("Penuhi", Icons.Rounded.AspectRatio, fillScreen) {
+                    onToggleFillScreen(); onDismiss()
                 }
                 MoreTile("Clipboard", Icons.Rounded.ContentPaste, false) {
                     onSendClipboard(); onDismiss()

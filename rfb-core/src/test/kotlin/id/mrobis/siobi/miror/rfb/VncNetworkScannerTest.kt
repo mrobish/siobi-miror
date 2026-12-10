@@ -7,6 +7,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 
 class VncNetworkScannerTest {
 
@@ -128,6 +131,65 @@ class VncNetworkScannerTest {
                 "Pemindai DILARANG mengirim versi klien atau mencoba autentikasi",
                 server.negotiatedClientVersion
             )
+        }
+    }
+
+    @Test
+    fun scanPortsDefaultIncludesVncAndVeilDefender() {
+        assertEquals(listOf(5900, 5910), VncNetworkScanner.SCAN_PORTS)
+        assertEquals(5910, VncNetworkScanner.VEIL_DEFENDER_PORT)
+    }
+
+    @Test
+    fun scanSubnetProbesBothPortsAndReportsFoundPorts() {
+        // Dua server banner RFB sungguhan di port efemeral berbeda pada host yang sama,
+        // meniru VNC (5900) dan Veil Defender (5910) berjalan berdampingan.
+        val servers = List(2) { ServerSocket(0) }
+        try {
+            val threads = servers.map { server ->
+                thread(isDaemon = true) {
+                    try {
+                        server.accept().use { socket ->
+                            socket.getOutputStream().write("RFB 003.008\n".toByteArray(Charsets.US_ASCII))
+                            socket.getOutputStream().flush()
+                            Thread.sleep(30)
+                        }
+                    } catch (_: Exception) {
+                        // Server ditutup saat tes selesai.
+                    }
+                }
+            }
+            val ports = servers.map { it.localPort }.sorted()
+            val plan = SubnetScanPlan(
+                cidrLabel = "127.0.0.0/32",
+                localIp = "127.0.0.2",
+                targets = listOf("127.0.0.1")
+            )
+            var maxProgress: Pair<Int, Int>? = null
+            val foundViaCallback = mutableListOf<DiscoveredVncHost>()
+            val results = runBlocking {
+                VncNetworkScanner.scanSubnet(
+                    plan = plan,
+                    ports = ports,
+                    timeoutMs = 1000,
+                    maxConcurrency = 4,
+                    onProgress = { scanned, total ->
+                        // Callback bisa datang tidak berurutan dari probe paralel.
+                        if (scanned >= (maxProgress?.first ?: 0)) maxProgress = scanned to total
+                    },
+                    onHostFound = { foundViaCallback.add(it) }
+                )
+            }
+            threads.forEach { it.join(2000) }
+
+            assertEquals(2, results.size)
+            assertEquals(ports, results.map { it.port })
+            assertTrue(results.all { it.ip == "127.0.0.1" && it.rfbVersion == RfbVersion(3, 8) })
+            assertEquals(ports.toSet(), foundViaCallback.map { it.port }.toSet())
+            // Kemajuan dihitung per percobaan: 1 alamat x 2 port = 2.
+            assertEquals(2 to 2, maxProgress)
+        } finally {
+            servers.forEach { runCatching { it.close() } }
         }
     }
 }

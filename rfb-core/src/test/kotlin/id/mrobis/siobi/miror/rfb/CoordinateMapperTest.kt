@@ -179,4 +179,105 @@ class CoordinateMapperTest {
         assertEquals(-380f, afterPan.panX, 0.01f)
         assertEquals(-60f, afterPan.panY, 0.01f)
     }
+
+    @Test
+    fun fillModeStretchesDesktopToExactViewportWithoutLetterbox() {
+        // HP sangat lebar 2048x921, desktop laptop 1280x720 (16:9).
+        // FIT menyisakan pillarbox; FILL harus memenuhi viewport persis.
+        val fit = CoordinateMapper.computeLayout(2048f, 921f, 1280, 720)
+        assertTrue(fit.baseWidth < 2048f)
+        assertTrue(fit.left > 0f)
+
+        val fill = CoordinateMapper.computeLayout(
+            viewWidth = 2048f,
+            viewHeight = 921f,
+            fbWidth = 1280,
+            fbHeight = 720,
+            fitMode = ViewportFitMode.FILL
+        )
+        assertEquals(2048f, fill.baseWidth, 0.01f)
+        assertEquals(921f, fill.baseHeight, 0.01f)
+        assertEquals(2048f, fill.scaledWidth, 0.01f)
+        assertEquals(921f, fill.scaledHeight, 0.01f)
+        assertEquals(0f, fill.left, 0.01f)
+        assertEquals(0f, fill.top, 0.01f)
+        assertEquals(2048f, fill.right, 0.01f)
+        assertEquals(921f, fill.bottom, 0.01f)
+
+        // Tablet portrait 1000x1600 juga penuh persis, tanpa letterbox.
+        val portraitFill = CoordinateMapper.computeLayout(
+            1000f, 1600f, 1280, 720, fitMode = ViewportFitMode.FILL
+        )
+        assertEquals(1000f, portraitFill.scaledWidth, 0.01f)
+        assertEquals(1600f, portraitFill.scaledHeight, 0.01f)
+        assertEquals(0f, portraitFill.left, 0.01f)
+        assertEquals(0f, portraitFill.top, 0.01f)
+    }
+
+    @Test
+    fun fillModeTouchMappingCornersAndCenterAreExact() {
+        // Viewport 2048x921, desktop 1280x720, mode FILL skala 1x.
+        fun map(x: Float, y: Float) = CoordinateMapper.touchToFramebuffer(
+            touchX = x,
+            touchY = y,
+            viewWidth = 2048f,
+            viewHeight = 921f,
+            fbWidth = 1280,
+            fbHeight = 720,
+            fitMode = ViewportFitMode.FILL
+        )!!
+
+        assertEquals(FramebufferPoint(0, 0), map(0f, 0f))
+        assertEquals(FramebufferPoint(640, 360), map(1024f, 460.5f))
+        assertEquals(FramebufferPoint(1279, 719), map(2048f, 921f))
+        // Seperempat lebar & tinggi -> seperempat desktop.
+        assertEquals(FramebufferPoint(320, 180), map(512f, 230.25f))
+    }
+
+    @Test
+    fun fillModeZoomAndPanStillWorkAndClamp() {
+        // Zoom 2x di tengah viewport FILL 2048x921: scaled 4096x1842,
+        // maxPanX = 1024, maxPanY = 460.5.
+        val zoomed = CoordinateMapper.applyZoomAndPan(
+            viewWidth = 2048f,
+            viewHeight = 921f,
+            fbWidth = 1280,
+            fbHeight = 720,
+            currentScale = 1.0f,
+            currentPanX = 0f,
+            currentPanY = 0f,
+            zoomFactor = 2.0f,
+            focalX = 1024f,
+            focalY = 460.5f,
+            fitMode = ViewportFitMode.FILL
+        )
+        assertEquals(2.0f, zoomed.scale, 0.001f)
+        assertEquals(4096f, zoomed.scaledWidth, 0.01f)
+        assertEquals(1842f, zoomed.scaledHeight, 0.01f)
+        assertEquals(0f, zoomed.panX, 0.01f)
+        assertEquals(0f, zoomed.panY, 0.01f)
+
+        // Titik tengah desktop tetap di tengah layar sesudah zoom.
+        val center = CoordinateMapper.touchToFramebuffer(
+            1024f, 460.5f, 2048f, 921f, 1280, 720,
+            zoomed.scale, zoomed.panX, zoomed.panY, ViewportFitMode.FILL
+        )!!
+        assertEquals(FramebufferPoint(640, 360), center)
+
+        // Pan berlebihan ter-clamp ke batas FILL.
+        val clamped = CoordinateMapper.computeLayout(
+            viewWidth = 2048f,
+            viewHeight = 921f,
+            fbWidth = 1280,
+            fbHeight = 720,
+            scale = 2.0f,
+            panX = 99999f,
+            panY = -99999f,
+            fitMode = ViewportFitMode.FILL
+        )
+        assertEquals(1024f, clamped.panX, 0.01f)
+        assertEquals(-460.5f, clamped.panY, 0.01f)
+        assertEquals(0f, clamped.left, 0.01f)
+        assertEquals(-921f, clamped.top, 0.01f)
+    }
 }
