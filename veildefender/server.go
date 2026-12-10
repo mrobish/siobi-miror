@@ -150,6 +150,7 @@ func (s *server) handle(conn net.Conn) error {
 	}
 
 	var previous *frame
+	bw := bufio.NewWriterSize(conn, 256*1024)
 	useZRLE := false
 	useCopyRect := false
 	zrle := newZrleEncoder()
@@ -193,7 +194,10 @@ func (s *server) handle(conn net.Conn) error {
 			if err != nil {
 				return err
 			}
-			if err := writeUpdate(conn, previous, current, incremental, useZRLE, useCopyRect, zrle); err != nil {
+			if err := writeUpdate(bw, previous, current, incremental, useZRLE, useCopyRect, zrle); err != nil {
+				return err
+			}
+			if err := bw.Flush(); err != nil {
 				return err
 			}
 			previous = current.frame
@@ -237,6 +241,9 @@ func (s *server) waitFrame(previous *frame, incremental bool) (*captured, error)
 		}
 		if changed && (current.hasMeta || !framesEqual(previous, current.frame)) {
 			return current, nil
+		}
+		if current.hasMeta {
+			continue // capture DXGI sudah menunggu frame berikutnya
 		}
 		time.Sleep(8 * time.Millisecond)
 	}

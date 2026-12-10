@@ -27,7 +27,7 @@ type zrleEncoder struct {
 
 func newZrleEncoder() *zrleEncoder {
 	e := &zrleEncoder{}
-	e.zw, _ = zlib.NewWriterLevel(&e.buf, zlib.BestSpeed)
+	e.zw, _ = zlib.NewWriterLevel(&e.buf, zlib.HuffmanOnly)
 	return e
 }
 

@@ -194,8 +194,25 @@ func scaleFrame(src *frame, targetW, targetH int) *frame {
 		return stretchFrame(src, targetW)
 	}
 	dst := &frame{width: targetW, height: targetH, pixels: make([]byte, targetW*targetH*4)}
-	scaleX := float64(src.width) / float64(targetW)
 	scaleY := float64(src.height) / float64(targetH)
+	// Peta mendatar fixed-point 8 bit, dihitung sekali untuk semua baris.
+	type xmap struct {
+		x0, x1 int
+		frac   int // 0..255
+	}
+	xmaps := make([]xmap, targetW)
+	for x := 0; x < targetW; x++ {
+		pos := (float64(x)+0.5)*float64(src.width)/float64(targetW) - 0.5
+		x0 := int(pos)
+		frac := int((pos - float64(x0)) * 256)
+		if pos < 0 {
+			x0, frac = 0, 0
+		}
+		if x0 >= src.width-1 {
+			x0, frac = src.width-1, 0
+		}
+		xmaps[x] = xmap{x0, min(x0+1, src.width-1), frac}
+	}
 	workers := runtime.NumCPU()
 	if workers > 8 {
 		workers = 8
@@ -224,21 +241,13 @@ func scaleFrame(src *frame, targetW, targetH int) *frame {
 				row0 := src.pixels[y0*src.width*4:]
 				row1 := src.pixels[y1*src.width*4:]
 				dstRow := dst.pixels[y*targetW*4:]
+				fracY8 := int(fracY * 256)
 				for x := 0; x < targetW; x++ {
-					posX := (float64(x)+0.5)*scaleX - 0.5
-					x0 := int(posX)
-					fracX := posX - float64(x0)
-					if posX < 0 {
-						x0, fracX = 0, 0
-					}
-					if x0 >= src.width-1 {
-						x0, fracX = src.width-1, 0
-					}
-					x1 := min(x0+1, src.width-1)
+					m := xmaps[x]
 					for c := 0; c < 4; c++ {
-						top := float64(row0[x0*4+c]) + (float64(row0[x1*4+c])-float64(row0[x0*4+c]))*fracX
-						bottom := float64(row1[x0*4+c]) + (float64(row1[x1*4+c])-float64(row1[x0*4+c]))*fracX
-						dstRow[x*4+c] = byte(top + (bottom-top)*fracY + 0.5)
+						top := int(row0[m.x0*4+c]) + (int(row0[m.x1*4+c])-int(row0[m.x0*4+c]))*m.frac/256
+						bottom := int(row1[m.x0*4+c]) + (int(row1[m.x1*4+c])-int(row1[m.x0*4+c]))*m.frac/256
+						dstRow[x*4+c] = byte(top + (bottom-top)*fracY8/256)
 					}
 				}
 			}

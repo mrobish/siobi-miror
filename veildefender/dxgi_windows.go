@@ -195,8 +195,8 @@ func (d *dxgiDuplication) release() {
 func (d *dxgiDuplication) acquire() (*captured, error) {
 	var frameInfo [64]byte
 	var resource uintptr
-	hr := comCall(d.duplication, 8, 0, uintptr(unsafe.Pointer(&frameInfo[0])), uintptr(unsafe.Pointer(&resource))) // AcquireNextFrame(0ms)
-	if uint32(hr) == 0x887a0027 {                                                                                  // DXGI_ERROR_WAIT_TIMEOUT: tidak ada frame baru
+	hr := comCall(d.duplication, 8, 100, uintptr(unsafe.Pointer(&frameInfo[0])), uintptr(unsafe.Pointer(&resource))) // AcquireNextFrame(0ms)
+	if uint32(hr) == 0x887a0027 {                                                                                    // DXGI_ERROR_WAIT_TIMEOUT: tidak ada frame baru
 		if d.lastFrame != nil {
 			return &captured{frame: d.lastFrame, hasMeta: true, unchanged: true}, nil
 		}
