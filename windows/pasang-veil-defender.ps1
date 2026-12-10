@@ -154,9 +154,13 @@ Write-Ok "Port $Port hanya untuk jaringan lokal dan Tailscale (profil Private)."
 
 # --- Buat service ---
 Write-Step '5/6' 'Buat Windows Service'
-& sc.exe create $ServiceName binPath= "`"$InstalledExe`" --service" start= auto DisplayName= $DisplayName | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "sc.exe create gagal (kode $LASTEXITCODE)." }
-& sc.exe description $ServiceName 'Server mirror layar Windows untuk siobi miror. Mirror saja, tanpa kontrol, tanpa tray.' | Out-Null
+# New-Service dipakai menggantikan sc.exe create: pengutipan argumen sc.exe
+# dari PowerShell (binPath berisi spasi) gagal dengan kode 1639.
+New-Service -Name $ServiceName `
+    -BinaryPathName "`"$InstalledExe`" --service" `
+    -DisplayName $DisplayName `
+    -Description 'Server mirror layar Windows untuk siobi miror. Mirror saja, tanpa kontrol, tanpa tray.' `
+    -StartupType Automatic | Out-Null
 & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/5000/restart/5000 | Out-Null
 Write-Ok "Service $ServiceName dibuat, menyala otomatis tiap Windows hidup."
 
