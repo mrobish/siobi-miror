@@ -119,8 +119,8 @@ func stretchFrame(src *frame, targetW int) *frame {
 
 // wrapCapture membungkus fungsi tangkap agar hasilnya ditarik ke
 // perbandingan tujuan sebelum dikirim ke klien.
-func wrapCapture(capture captureFunc, aspect aspectRatio) captureFunc {
-	if !aspect.enabled() {
+func wrapCapture(capture captureFunc, aspect aspectRatio, maxHeight int) captureFunc {
+	if !aspect.enabled() && maxHeight <= 0 {
 		return capture
 	}
 	// Cache frame terakhir: layar diam tidak perlu ditarik ulang,
@@ -138,8 +138,87 @@ func wrapCapture(capture captureFunc, aspect aspectRatio) captureFunc {
 			bytes.Equal(lastNative.pixels, f.pixels) {
 			return lastStretched, nil
 		}
-		stretched := stretchFrame(f, aspect.targetWidth(f.height))
+		targetH := f.height
+		if maxHeight > 0 && targetH > maxHeight {
+			targetH = maxHeight
+		}
+		targetW := f.width
+		if aspect.enabled() {
+			targetW = aspect.targetWidth(targetH)
+		} else if targetH != f.height {
+			targetW = f.width * targetH / f.height
+		}
+		stretched := scaleFrame(f, targetW, targetH)
 		lastNative, lastStretched = f, stretched
 		return stretched, nil
 	}
+}
+
+// scaleFrame mengubah ukuran frame ke targetW x targetH dengan bilinear
+// dua arah, paralel per pita baris. Dipakai membatasi tinggi kiriman agar
+// tangkapan, perbandingan, dan pemadatan semuanya ringan, sambil menjaga
+// perbandingan layar klien.
+func scaleFrame(src *frame, targetW, targetH int) *frame {
+	if src == nil || targetW <= 0 || targetH <= 0 {
+		return src
+	}
+	if targetW == src.width && targetH == src.height {
+		return src
+	}
+	if targetH == src.height {
+		return stretchFrame(src, targetW)
+	}
+	dst := &frame{width: targetW, height: targetH, pixels: make([]byte, targetW*targetH*4)}
+	scaleX := float64(src.width) / float64(targetW)
+	scaleY := float64(src.height) / float64(targetH)
+	workers := runtime.NumCPU()
+	if workers > 8 {
+		workers = 8
+	}
+	if targetH < 256 {
+		workers = 1
+	}
+	var wg sync.WaitGroup
+	band := (targetH + workers - 1) / workers
+	for start := 0; start < targetH; start += band {
+		end := min(start+band, targetH)
+		wg.Add(1)
+		go func(start, end int) {
+			defer wg.Done()
+			for y := start; y < end; y++ {
+				posY := (float64(y)+0.5)*scaleY - 0.5
+				y0 := int(posY)
+				fracY := posY - float64(y0)
+				if posY < 0 {
+					y0, fracY = 0, 0
+				}
+				if y0 >= src.height-1 {
+					y0, fracY = src.height-1, 0
+				}
+				y1 := min(y0+1, src.height-1)
+				row0 := src.pixels[y0*src.width*4:]
+				row1 := src.pixels[y1*src.width*4:]
+				dstRow := dst.pixels[y*targetW*4:]
+				for x := 0; x < targetW; x++ {
+					posX := (float64(x)+0.5)*scaleX - 0.5
+					x0 := int(posX)
+					fracX := posX - float64(x0)
+					if posX < 0 {
+						x0, fracX = 0, 0
+					}
+					if x0 >= src.width-1 {
+						x0, fracX = src.width-1, 0
+					}
+					x1 := min(x0+1, src.width-1)
+					for c := 0; c < 4; c++ {
+						top := float64(row0[x0*4+c]) + (float64(row0[x1*4+c])-float64(row0[x0*4+c]))*fracX
+						bottom := float64(row1[x0*4+c]) + (float64(row1[x1*4+c])-float64(row1[x0*4+c]))*fracX
+						dstRow[x*4+c] = byte(top + (bottom-top)*fracY + 0.5)
+					}
+				}
+			}
+		}(start, end)
+	}
+	wg.Wait()
+	return dst
 }

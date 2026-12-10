@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -25,9 +26,10 @@ const (
 )
 
 type options struct {
-	mode   runMode
-	addr   string
-	aspect aspectRatio
+	mode      runMode
+	addr      string
+	aspect    aspectRatio
+	maxHeight int
 }
 
 // parseArgs membaca argumen baris perintah VeilDefender.exe.
@@ -37,7 +39,7 @@ type options struct {
 // --set-password, atau --help. Alamat dengar bisa diganti dengan
 // --addr host:port atau --addr=host:port (mode konsol dan worker).
 func parseArgs(args []string) (options, error) {
-	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}}
+	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}, maxHeight: 864}
 	modeSet := false
 	setMode := func(m runMode, flag string) error {
 		if modeSet && opts.mode != m {
@@ -95,6 +97,12 @@ func parseArgs(args []string) (options, error) {
 				return opts, err
 			}
 			opts.aspect = aspect
+		case strings.HasPrefix(arg, "--max-height="):
+			n, err := parsePositiveInt(strings.TrimPrefix(arg, "--max-height="))
+			if err != nil {
+				return opts, err
+			}
+			opts.maxHeight = n
 		default:
 			return opts, fmt.Errorf("argumen tidak dikenal: %s", arg)
 		}
@@ -129,3 +137,11 @@ Kata sandi 6-8 karakter. Autentikasi VNC hanya memakai 8 karakter pertama.
 Gunakan hanya di jaringan lokal atau Tailscale. Jangan membuka port 5910
 ke internet publik.
 `
+
+func parsePositiveInt(s string) (int, error) {
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 0 || n > 10000 {
+		return 0, fmt.Errorf("nilai tidak wajar: %q", s)
+	}
+	return n, nil
+}

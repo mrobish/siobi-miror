@@ -1,6 +1,6 @@
 package main
 
-import "hash/fnv"
+import "hash/crc32"
 
 // Deteksi scroll: saat halaman digeser, sebagian besar gambar hanya
 // berpindah tempat secara vertikal. Daripada mengirim ulang semuanya,
@@ -10,10 +10,10 @@ import "hash/fnv"
 // rowHashes menghitung hash tiap baris piksel.
 func rowHashes(f *frame) []uint64 {
 	hashes := make([]uint64, f.height)
+	table := crc32.MakeTable(crc32.Castagnoli)
 	for y := 0; y < f.height; y++ {
-		h := fnv.New64a()
-		h.Write(f.pixels[y*f.width*4 : (y+1)*f.width*4])
-		hashes[y] = h.Sum64()
+		// CRC32 perangkat keras, jauh lebih cepat daripada hash byte-per-byte.
+		hashes[y] = uint64(crc32.Checksum(f.pixels[y*f.width*4:(y+1)*f.width*4], table))
 	}
 	return hashes
 }

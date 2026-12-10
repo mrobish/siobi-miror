@@ -157,7 +157,7 @@ Write-Step '5/6' 'Buat Windows Service'
 # New-Service dipakai menggantikan sc.exe create: pengutipan argumen sc.exe
 # dari PowerShell (binPath berisi spasi) gagal dengan kode 1639.
 New-Service -Name $ServiceName `
-    -BinaryPathName "`"$InstalledExe`" --service --aspect=20:9" `
+    -BinaryPathName "`"$InstalledExe`" --service --aspect=20:9 --max-height=864" `
     -DisplayName $DisplayName `
     -Description 'Server mirror layar Windows untuk siobi miror. Mirror saja, tanpa kontrol, tanpa tray.' `
     -StartupType Automatic | Out-Null

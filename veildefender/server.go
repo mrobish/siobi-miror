@@ -34,7 +34,7 @@ type server struct {
 
 // runServer mendengarkan di addr dan melayani klien sampai proses berhenti
 // atau listener gagal. Dipakai mode konsol dan session worker.
-func runServer(addr, password string, aspect aspectRatio) error {
+func runServer(addr, password string, aspect aspectRatio, maxHeight int) error {
 	if warning, err := validatePassword(password); err != nil {
 		return err
 	} else if warning != "" {
@@ -46,7 +46,7 @@ func runServer(addr, password string, aspect aspectRatio) error {
 	}
 	log.Printf("%s berjalan di %s (mirror saja, tanpa kontrol, perbandingan kiriman %s)", appName, ln.Addr(), aspect)
 
-	s := &server{password: password, name: appName, capture: wrapCapture(captureScreen, aspect)}
+	s := &server{password: password, name: appName, capture: wrapCapture(captureScreen, aspect, maxHeight)}
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -246,16 +246,24 @@ type rect struct{ x, y, w, h int }
 func writeUpdate(w io.Writer, previous, current *frame, incremental, useZRLE, useCopyRect bool, zrle *zrleEncoder) error {
 	// Deteksi scroll: kirim CopyRect untuk bagian yang hanya bergeser,
 	// lalu rectangle berubah dihitung terhadap hasil geseran itu.
+	rects := changedRects(previous, current, incremental)
 	var copyDst *rect
 	var copySrcX, copySrcY int
 	if incremental && useCopyRect && previous != nil {
-		if dy := detectScroll(previous, current); dy != 0 {
-			dst, sx, sy := copyRectFor(current, dy)
-			copyDst, copySrcX, copySrcY = &dst, sx, sy
-			previous = shiftedFrame(previous, dy)
+		// Deteksi scroll hanya layak bila perubahan memang besar;
+		// untuk perubahan kecil biayanya lebih mahal daripada manfaatnya.
+		changedArea := 0
+		for _, rc := range rects {
+			changedArea += rc.w * rc.h
+		}
+		if changedArea*4 > current.width*current.height {
+			if dy := detectScroll(previous, current); dy != 0 {
+				dst, sx, sy := copyRectFor(current, dy)
+				copyDst, copySrcX, copySrcY = &dst, sx, sy
+				rects = changedRects(shiftedFrame(previous, dy), current, incremental)
+			}
 		}
 	}
-	rects := changedRects(previous, current, incremental)
 	total := len(rects)
 	if copyDst != nil {
 		total++
