@@ -77,6 +77,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import android.app.Activity
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +86,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -220,7 +222,14 @@ fun MirrorScreen(
 
     // Dinamis penuh (bawaan aktif): desktop utuh ditarik memenuhi layar HP/tablet
     // tanpa hitam di sisi. Nonaktif = perbandingan asli (mungkin ada hitam di sisi).
-    var fillScreen by rememberSaveable { mutableStateOf(true) }
+    // Pilihan terakhir disimpan agar koneksi berikutnya memakai pilihan yang sama.
+    val context = LocalContext.current
+    val displayPrefs = remember {
+        context.getSharedPreferences("display_preferences", Context.MODE_PRIVATE)
+    }
+    var fillScreen by rememberSaveable {
+        mutableStateOf(displayPrefs.getBoolean("fill_screen", true))
+    }
     var scale by remember { mutableFloatStateOf(1.0f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
@@ -288,6 +297,7 @@ fun MirrorScreen(
 
     fun toggleFillScreen() {
         fillScreen = !fillScreen
+        displayPrefs.edit().putBoolean("fill_screen", fillScreen).apply()
         scale = 1.0f
         panX = 0f
         panY = 0f
@@ -1250,7 +1260,7 @@ private fun MirrorGestureHelpDialog(
                         "Geser 2 jari sejajar atas/bawah: scroll vertikal.",
                         "Geser 2 jari sejajar kiri/kanan: scroll horizontal.",
                         "Saat sedang zoom, tombol Geser di bilah atas juga bisa dipakai untuk menggeser tampilan dengan 1 atau 2 jari.",
-                        "Tombol Penuhi (aktif secara bawaan): desktop utuh ditarik dinamis memenuhi layar HP/tablet tanpa hitam di sisi. Matikan untuk perbandingan asli."
+                        "Tombol Penuhi (aktif secara bawaan, pilihan terakhir diingat): desktop utuh ditarik dinamis memenuhi layar HP/tablet tanpa hitam di sisi. Matikan untuk perbandingan asli."
                     )
                 )
 
