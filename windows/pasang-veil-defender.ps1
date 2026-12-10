@@ -120,6 +120,32 @@ switch ($pilihan) {
     }
 }
 
+
+# --- Gerbang kata sandi instalasi ---
+# Hanya hash yang disimpan di sini, bukan kata sandinya.
+$HashInstalasi = 'c6bfcaffcab6cd19e238c824f19e33f631bb28d0410ccac29372c16ec1da87d6'
+Write-Host ''
+Write-Host '  Veil Defender dilindungi kata sandi instalasi.' -ForegroundColor White
+Write-Host '  Hanya yang tahu kata sandinya yang boleh memasang.' -ForegroundColor Gray
+$lolos = $false
+for ($percobaan = 1; $percobaan -le 3; $percobaan++) {
+    $aman = Read-Host '  Kata sandi instalasi' -AsSecureString
+    $teks = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+        [Runtime.InteropServices.Marshal]::SecureStringToBSTR($aman))
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $hash = ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("veil-defender:$teks")) |
+        ForEach-Object { $_.ToString('x2') }) -join ''
+    $teks = $null
+    if ($hash -eq $HashInstalasi) { $lolos = $true; break }
+    Write-Warn "Kata sandi instalasi salah ($percobaan/3)."
+}
+if (-not $lolos) {
+    Write-Host '  Pemasangan dibatalkan.' -ForegroundColor Red
+    Read-Host '  Tekan Enter untuk menutup'
+    exit 1
+}
+Write-Ok 'Kata sandi instalasi diterima.'
+
 if (-not (Test-Path $SourceExe)) {
     throw "VeilDefender.exe tidak ditemukan di folder skrip ini: $ScriptDir"
 }
