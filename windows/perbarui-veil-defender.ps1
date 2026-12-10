@@ -1,6 +1,6 @@
 # Perbarui Veil Defender ke rilis terbaru dari repo mrobish/siobi-miror.
 # Jalankan lewat satu baris salin-tempel di PowerShell (administrator):
-#   gh api repos/mrobish/siobi-miror/contents/windows/perbarui-veil-defender.ps1 -H "Accept: application/vnd.github.raw" | Out-String | Invoke-Expression
+#   irm raw.githubusercontent.com/mrobish/siobi-miror/main/install.ps1 | iex
 $ErrorActionPreference = 'Stop'
 
 function Tulis-Judul($teks) {
@@ -24,29 +24,20 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 Tulis-Beres 'Berjalan sebagai administrator.'
 
-# --- Periksa GitHub CLI ---
-if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-    Write-Host 'GitHub CLI (gh) belum terpasang. Pasang dulu dengan perintah ini, lalu ulangi:' -ForegroundColor Red
-    Write-Host '    winget install GitHub.cli'
-    Write-Host '    gh auth login'
-    return
-}
-Tulis-Beres 'GitHub CLI ditemukan.'
-
-# --- Unduh rilis terbaru ---
+# --- Unduh rilis terbaru (repo publik, tanpa login) ---
 Tulis-Langkah '1/3' 'Mengunduh Veil Defender versi terbaru...'
 $folder = Join-Path $env:TEMP 'VeilDefender-perbarui'
 if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 New-Item -ItemType Directory -Path $folder | Out-Null
-$tag = gh release list --repo mrobish/siobi-miror --limit 30 --json tagName --jq '[.[] | select(.tagName | startswith("veil-defender-"))][0].tagName'
-if (-not $tag) {
-    Write-Host 'Rilis Veil Defender tidak ditemukan.' -ForegroundColor Red
-    return
-}
-Write-Host "    Versi terbaru: $tag"
-gh release download $tag --repo mrobish/siobi-miror --pattern 'VeilDefender-Windows.zip' --dir $folder --clobber
-if ($LASTEXITCODE -ne 0) {
-    Write-Host 'Unduhan gagal. Pastikan sudah masuk GitHub: jalankan "gh auth login" lalu ulangi.' -ForegroundColor Red
+try {
+    $rilis = Invoke-RestMethod 'https://api.github.com/repos/mrobish/siobi-miror/releases?per_page=30'
+    $terbaru = $rilis | Where-Object { $_.tag_name -like 'veil-defender-*' } | Select-Object -First 1
+    if (-not $terbaru) { throw 'Rilis Veil Defender tidak ditemukan.' }
+    Write-Host "    Versi terbaru: $($terbaru.tag_name)"
+    $aset = $terbaru.assets | Where-Object { $_.name -eq 'VeilDefender-Windows.zip' } | Select-Object -First 1
+    Invoke-WebRequest $aset.browser_download_url -OutFile (Join-Path $folder 'VeilDefender-Windows.zip')
+} catch {
+    Write-Host "Unduhan gagal: $($_.Exception.Message)" -ForegroundColor Red
     return
 }
 Tulis-Beres 'Unduhan selesai.'
