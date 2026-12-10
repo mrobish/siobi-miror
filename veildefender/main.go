@@ -30,7 +30,7 @@ func main() {
 		fmt.Println("Kata sandi tersimpan terenkripsi (DPAPI) di %ProgramData%\\VeilDefender\\config.dat.")
 	case modeService:
 		setupFileLog()
-		if err := runService(); err != nil {
+		if err := runService(opts.aspect); err != nil {
 			log.Fatalf("service: %v", err)
 		}
 	case modeSessionWorker:
@@ -47,7 +47,7 @@ func main() {
 			log.Fatalf("session-worker: %v", err)
 		}
 		log.Printf("session worker mulai")
-		if err := runServer(opts.addr, password); err != nil {
+		if err := runServer(opts.addr, password, opts.aspect); err != nil {
 			log.Fatalf("session-worker: %v", err)
 		}
 	default: // modeConsole
@@ -63,7 +63,7 @@ func main() {
 			log.Fatalf("konsol: %v", err)
 		}
 		fmt.Println("Mode konsol. Tekan Ctrl+C untuk berhenti.")
-		if err := runServer(opts.addr, password); err != nil {
+		if err := runServer(opts.addr, password, opts.aspect); err != nil {
 			log.Fatalf("konsol: %v", err)
 		}
 	}

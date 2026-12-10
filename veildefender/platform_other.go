@@ -18,7 +18,7 @@ func loadPasswordConfig() (string, error) {
 	return "", nil
 }
 
-func runService() error {
+func runService(aspect aspectRatio) error {
 	return errors.New("--service (Windows Service): " + errWindowsOnly.Error())
 }
 

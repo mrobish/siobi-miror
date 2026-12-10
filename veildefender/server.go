@@ -33,7 +33,7 @@ type server struct {
 
 // runServer mendengarkan di addr dan melayani klien sampai proses berhenti
 // atau listener gagal. Dipakai mode konsol dan session worker.
-func runServer(addr, password string) error {
+func runServer(addr, password string, aspect aspectRatio) error {
 	if warning, err := validatePassword(password); err != nil {
 		return err
 	} else if warning != "" {
@@ -43,9 +43,9 @@ func runServer(addr, password string) error {
 	if err != nil {
 		return fmt.Errorf("dengarkan %s: %w", addr, err)
 	}
-	log.Printf("%s berjalan di %s (mirror saja, tanpa kontrol)", appName, ln.Addr())
+	log.Printf("%s berjalan di %s (mirror saja, tanpa kontrol, perbandingan kiriman %s)", appName, ln.Addr(), aspect)
 
-	s := &server{password: password, name: appName, capture: captureScreen}
+	s := &server{password: password, name: appName, capture: wrapCapture(captureScreen, aspect)}
 	for {
 		conn, err := ln.Accept()
 		if err != nil {

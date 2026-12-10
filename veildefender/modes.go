@@ -25,8 +25,9 @@ const (
 )
 
 type options struct {
-	mode runMode
-	addr string
+	mode   runMode
+	addr   string
+	aspect aspectRatio
 }
 
 // parseArgs membaca argumen baris perintah VeilDefender.exe.
@@ -36,7 +37,7 @@ type options struct {
 // --set-password, atau --help. Alamat dengar bisa diganti dengan
 // --addr host:port atau --addr=host:port (mode konsol dan worker).
 func parseArgs(args []string) (options, error) {
-	opts := options{mode: modeConsole, addr: defaultAddr}
+	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}}
 	modeSet := false
 	setMode := func(m runMode, flag string) error {
 		if modeSet && opts.mode != m {
@@ -78,6 +79,22 @@ func parseArgs(args []string) (options, error) {
 			opts.addr = args[i]
 		case strings.HasPrefix(arg, "--addr="):
 			opts.addr = strings.TrimPrefix(arg, "--addr=")
+		case arg == "--aspect":
+			if i+1 >= len(args) {
+				return opts, fmt.Errorf("--aspect butuh nilai W:H atau off")
+			}
+			i++
+			aspect, err := parseAspect(args[i])
+			if err != nil {
+				return opts, err
+			}
+			opts.aspect = aspect
+		case strings.HasPrefix(arg, "--aspect="):
+			aspect, err := parseAspect(strings.TrimPrefix(arg, "--aspect="))
+			if err != nil {
+				return opts, err
+			}
+			opts.aspect = aspect
 		default:
 			return opts, fmt.Errorf("argumen tidak dikenal: %s", arg)
 		}
@@ -102,6 +119,11 @@ Pemakaian:
 
 Pilihan:
   --addr host:port                  Alamat dengar (bawaan 0.0.0.0:5910).
+  --aspect W:H                      Tarik gambar ke perbandingan layar klien
+                                    agar penuh tanpa hitam di sisi (bawaan 20:9
+                                    untuk HP). --aspect=off mengirim ukuran
+                                    asli desktop. Untuk tablet 16:10 pakai
+                                    --aspect=16:10.
 
 Kata sandi 6-8 karakter. Autentikasi VNC hanya memakai 8 karakter pertama.
 Gunakan hanya di jaringan lokal atau Tailscale. Jangan membuka port 5910

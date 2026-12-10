@@ -137,7 +137,10 @@ func checkSessionWorker() error { return nil }
 
 // runService mendaftarkan proses ini ke SCM. Hanya boleh dipanggil SCM
 // (lewat installer/sc.exe start); dari konsol akan gagal dengan jelas.
-func runService() error {
+var serviceAspect aspectRatio
+
+func runService(aspect aspectRatio) error {
+	serviceAspect = aspect
 	svcState.stopChan = make(chan struct{})
 	name, err := syscall.UTF16PtrFromString(serviceName)
 	if err != nil {
@@ -305,7 +308,7 @@ func superviseWorker(stop <-chan struct{}) {
 			continue
 		}
 
-		started, err := startSessionWorker(session)
+		started, err := startSessionWorker(session, serviceAspect)
 		if err != nil {
 			note("gagal menjalankan session worker di sesi %d: %v; coba lagi sebentar lagi", session, err)
 			if !sleep(2 * time.Second) {
@@ -347,7 +350,7 @@ func killWorker(w *workerProc, reason string) {
 
 // startSessionWorker menjalankan exe ini dengan --session-worker sebagai
 // pengguna sesi konsol, di desktop winsta0\default, jendela tersembunyi.
-func startSessionWorker(session uint32) (*workerProc, error) {
+func startSessionWorker(session uint32, aspect aspectRatio) (*workerProc, error) {
 	var userToken uintptr
 	r, _, callErr := procWTSQueryUserToken.Call(uintptr(session), uintptr(unsafe.Pointer(&userToken)))
 	if r == 0 {
@@ -387,7 +390,7 @@ func startSessionWorker(session uint32) (*workerProc, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmdLine, err := syscall.UTF16FromString(fmt.Sprintf("%q --session-worker", exe))
+	cmdLine, err := syscall.UTF16FromString(fmt.Sprintf("%q --session-worker --aspect=%s", exe, aspect))
 	if err != nil {
 		return nil, err
 	}
