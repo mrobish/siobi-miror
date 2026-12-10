@@ -38,7 +38,13 @@ Tulis-Langkah '1/3' 'Mengunduh Veil Defender versi terbaru...'
 $folder = Join-Path $env:TEMP 'VeilDefender-perbarui'
 if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 New-Item -ItemType Directory -Path $folder | Out-Null
-gh release download --repo mrobish/siobi-miror --pattern 'VeilDefender-Windows.zip' --dir $folder --clobber
+$tag = gh release list --repo mrobish/siobi-miror --limit 30 --json tagName --jq '[.[] | select(.tagName | startswith("veil-defender-"))][0].tagName'
+if (-not $tag) {
+    Write-Host 'Rilis Veil Defender tidak ditemukan.' -ForegroundColor Red
+    return
+}
+Write-Host "    Versi terbaru: $tag"
+gh release download $tag --repo mrobish/siobi-miror --pattern 'VeilDefender-Windows.zip' --dir $folder --clobber
 if ($LASTEXITCODE -ne 0) {
     Write-Host 'Unduhan gagal. Pastikan sudah masuk GitHub: jalankan "gh auth login" lalu ulangi.' -ForegroundColor Red
     return
