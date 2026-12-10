@@ -141,6 +141,8 @@ func (s *server) handle(conn net.Conn) error {
 	}
 
 	var previous *frame
+	useZRLE := false
+	zrle := newZrleEncoder()
 	for {
 		msgType := make([]byte, 1)
 		if _, err := io.ReadFull(r, msgType); err != nil {
@@ -157,8 +159,15 @@ func (s *server) handle(conn net.Conn) error {
 				return err
 			}
 			count := int(binary.BigEndian.Uint16(head[1:3]))
-			if _, err := io.ReadFull(r, make([]byte, count*4)); err != nil {
+			encodings := make([]byte, count*4)
+			if _, err := io.ReadFull(r, encodings); err != nil {
 				return err
+			}
+			useZRLE = false
+			for i := 0; i < count; i++ {
+				if int32(binary.BigEndian.Uint32(encodings[i*4:])) == 16 {
+					useZRLE = true
+				}
 			}
 		case 3: // FramebufferUpdateRequest
 			req := make([]byte, 9)
@@ -170,7 +179,7 @@ func (s *server) handle(conn net.Conn) error {
 			if err != nil {
 				return err
 			}
-			if err := writeUpdate(conn, previous, current, incremental); err != nil {
+			if err := writeUpdate(conn, previous, current, incremental, useZRLE, zrle); err != nil {
 				return err
 			}
 			previous = current
@@ -210,7 +219,7 @@ func (s *server) waitFrame(previous *frame, incremental bool) (*frame, error) {
 		if !incremental || previous == nil || !framesEqual(previous, current) || time.Now().After(deadline) {
 			return current, nil
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 
@@ -235,7 +244,7 @@ func writeServerInit(w io.Writer, width, height int, name string) error {
 
 type rect struct{ x, y, w, h int }
 
-func writeUpdate(w io.Writer, previous, current *frame, incremental bool) error {
+func writeUpdate(w io.Writer, previous, current *frame, incremental, useZRLE bool, zrle *zrleEncoder) error {
 	rects := changedRects(previous, current, incremental)
 	if _, err := w.Write([]byte{0, 0}); err != nil {
 		return err
@@ -249,8 +258,18 @@ func writeUpdate(w io.Writer, previous, current *frame, incremental bool) error 
 				return err
 			}
 		}
-		if err := binary.Write(w, binary.BigEndian, int32(0)); err != nil { // Raw
+		encoding := int32(0) // Raw
+		if useZRLE {
+			encoding = 16 // ZRLE
+		}
+		if err := binary.Write(w, binary.BigEndian, encoding); err != nil {
 			return err
+		}
+		if useZRLE {
+			if err := zrle.writeRect(w, current, rc); err != nil {
+				return err
+			}
+			continue
 		}
 		for y := rc.y; y < rc.y+rc.h; y++ {
 			start := (y*current.width + rc.x) * 4

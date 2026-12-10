@@ -19,5 +19,6 @@ internet publik.
 - Mirror saja, belum kontrol.
 - Kursor mouse komputer belum ikut tampil.
 - Belum ada pemasang, layanan latar, ikon tray, dan aturan firewall otomatis.
-- Gambar dikirim sebagai potongan layar yang berubah; kelancaran perlu diuji
-  di komputer Windows sungguhan.
+- Gambar dikirim sebagai potongan layar yang berubah dan dipadatkan (ZRLE),
+  ditujukan untuk browsing, membaca, dan scroll, bukan game.
+- Ini mirror layar yang sama, belum monitor tambahan untuk memperluas desktop.
