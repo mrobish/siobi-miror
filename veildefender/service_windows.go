@@ -139,10 +139,12 @@ func checkSessionWorker() error { return nil }
 // (lewat installer/sc.exe start); dari konsol akan gagal dengan jelas.
 var serviceAspect aspectRatio
 var serviceMaxHeight int
+var serviceControl bool
 
-func runService(aspect aspectRatio, maxHeight int) error {
+func runService(aspect aspectRatio, maxHeight int, control bool) error {
 	serviceAspect = aspect
 	serviceMaxHeight = maxHeight
+	serviceControl = control
 	svcState.stopChan = make(chan struct{})
 	name, err := syscall.UTF16PtrFromString(serviceName)
 	if err != nil {
@@ -310,7 +312,7 @@ func superviseWorker(stop <-chan struct{}) {
 			continue
 		}
 
-		started, err := startSessionWorker(session, serviceAspect, serviceMaxHeight)
+		started, err := startSessionWorker(session, serviceAspect, serviceMaxHeight, serviceControl)
 		if err != nil {
 			note("gagal menjalankan session worker di sesi %d: %v; coba lagi sebentar lagi", session, err)
 			if !sleep(2 * time.Second) {
@@ -352,7 +354,7 @@ func killWorker(w *workerProc, reason string) {
 
 // startSessionWorker menjalankan exe ini dengan --session-worker sebagai
 // pengguna sesi konsol, di desktop winsta0\default, jendela tersembunyi.
-func startSessionWorker(session uint32, aspect aspectRatio, maxHeight int) (*workerProc, error) {
+func startSessionWorker(session uint32, aspect aspectRatio, maxHeight int, control bool) (*workerProc, error) {
 	var userToken uintptr
 	r, _, callErr := procWTSQueryUserToken.Call(uintptr(session), uintptr(unsafe.Pointer(&userToken)))
 	if r == 0 {
@@ -392,7 +394,11 @@ func startSessionWorker(session uint32, aspect aspectRatio, maxHeight int) (*wor
 	if err != nil {
 		return nil, err
 	}
-	cmdLine, err := syscall.UTF16FromString(fmt.Sprintf("%q --session-worker --aspect=%s --max-height=%d", exe, aspect, maxHeight))
+	workerArgs := fmt.Sprintf("%q --session-worker --aspect=%s --max-height=%d", exe, aspect, maxHeight)
+	if control {
+		workerArgs += " --control"
+	}
+	cmdLine, err := syscall.UTF16FromString(workerArgs)
 	if err != nil {
 		return nil, err
 	}

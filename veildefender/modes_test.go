@@ -165,3 +165,14 @@ func TestConfigPaths(t *testing.T) {
 		t.Fatalf("configDir bawaan = %q", got)
 	}
 }
+
+func TestParseControl(t *testing.T) {
+	opts, err := parseArgs([]string{"--service"})
+	if err != nil || opts.control {
+		t.Fatalf("bawaan harus mati: %+v %v", opts, err)
+	}
+	opts, err = parseArgs([]string{"--service", "--control"})
+	if err != nil || !opts.control {
+		t.Fatalf("--control harus hidup: %+v %v", opts, err)
+	}
+}

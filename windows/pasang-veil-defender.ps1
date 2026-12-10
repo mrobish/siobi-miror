@@ -1,4 +1,4 @@
-# pasang-veil-defender.ps1
+﻿# pasang-veil-defender.ps1
 # Memasang Veil Defender sebagai Windows Service (tanpa tray) untuk siobi miror.
 # VeilDefender.exe harus berada di folder yang sama dengan skrip ini.
 # Jalankan lewat pasang-veil-defender.bat atau klik kanan > Run with PowerShell.
@@ -182,6 +182,19 @@ while ($true) {
     break
 }
 
+# --- Hak kontrol: mati secara bawaan, Bos yang memutuskan ---
+Write-Host ''
+Write-Host '  Hak kontrol dari tablet?' -ForegroundColor White
+Write-Host '    [1] Mati  - hanya lihat layar (bawaan, paling aman)' -ForegroundColor Gray
+Write-Host '    [2] Hidup - mouse + keyboard dari tablet bisa mengendalikan laptop' -ForegroundColor Gray
+$pilihanKontrol = Read-Host '  Pilih (1/2, Enter = 1)'
+$hakKontrol = ($pilihanKontrol -eq '2')
+if ($hakKontrol) {
+    Write-Warn 'Hak kontrol HIDUP. Siapa pun yang tahu kata sandi sambungan bisa mengendalikan laptop ini.'
+} else {
+    Write-Ok 'Hak kontrol mati, hanya lihat.'
+}
+
 # --- Hentikan dan hapus service lama bila ada (idempoten) ---
 Write-Step '2/6' 'Siapkan pemasangan'
 $oldService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
@@ -256,10 +269,12 @@ Write-Ok "Port $Port hanya untuk jaringan lokal dan Tailscale (profil Private)."
 Write-Step '5/6' 'Buat Windows Service'
 # New-Service dipakai menggantikan sc.exe create: pengutipan argumen sc.exe
 # dari PowerShell (binPath berisi spasi) gagal dengan kode 1639.
+$argumenService = "`"$InstalledExe`" --service --aspect=20:9 --max-height=864"
+if ($hakKontrol) { $argumenService += ' --control' }
 New-Service -Name $ServiceName `
-    -BinaryPathName "`"$InstalledExe`" --service --aspect=20:9 --max-height=864" `
+    -BinaryPathName $argumenService `
     -DisplayName $DisplayName `
-    -Description 'Server mirror layar Windows untuk siobi miror. Mirror saja, tanpa kontrol, tanpa tray.' `
+    -Description 'Server mirror layar Windows untuk siobi miror. Tanpa tray; hak kontrol sesuai pilihan saat pemasangan.' `
     -StartupType Automatic | Out-Null
 & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/5000/restart/5000 | Out-Null
 Write-Ok "Service $ServiceName dibuat, menyala otomatis tiap Windows hidup."
@@ -314,6 +329,11 @@ foreach ($address in $addresses) {
     Write-Host "    ◆ $($address.IPAddress)  ·  Port $Port  ·  $kind" -ForegroundColor Cyan
 }
 Write-Host '    ◆ Kata sandi: yang barusan Bos buat sendiri.' -ForegroundColor Gray
+if ($hakKontrol) {
+    Write-Host '    ◆ Hak kontrol: HIDUP (mouse + keyboard dari tablet).' -ForegroundColor Yellow
+} else {
+    Write-Host '    ◆ Hak kontrol: mati (hanya lihat).' -ForegroundColor Gray
+}
 Write-Host '    ⚠ Jangan meneruskan port 5910 ke internet publik.' -ForegroundColor Yellow
 Write-Host ''
 Write-Host '  mrobis Studio · Veil Defender' -ForegroundColor DarkGray

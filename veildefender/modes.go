@@ -32,6 +32,7 @@ type options struct {
 	aspect      aspectRatio
 	maxHeight   int
 	h264Bitrate int
+	control     bool
 }
 
 // parseArgs membaca argumen baris perintah VeilDefender.exe.
@@ -81,6 +82,8 @@ func parseArgs(args []string) (options, error) {
 				return opts, fmt.Errorf("bitrate H.264 tidak wajar: %q", arg)
 			}
 			opts.h264Bitrate = n
+		case arg == "--control":
+			opts.control = true
 		case arg == "--help" || arg == "-h" || arg == "help":
 			if err := setMode(modeHelp, arg); err != nil {
 				return opts, err
@@ -126,7 +129,8 @@ func parseArgs(args []string) (options, error) {
 }
 
 const usageText = `Veil Defender - server mirror layar Windows untuk siobi miror.
-Mirror saja: mouse dan keyboard dari tablet tidak diteruskan ke komputer.
+Bawaan mirror saja: mouse dan keyboard dari tablet tidak diteruskan
+ke komputer, kecuali --control dihidupkan saat pemasangan.
 
 Pemakaian:
   VeilDefender.exe                  Mode konsol (pengembangan), port 5910.
@@ -147,6 +151,8 @@ Pilihan:
                                     asli desktop. Untuk tablet 16:10 pakai
                                     --aspect=16:10.
   --h264-bitrate=BPS                Bitrate encoder H.264 (bawaan 8000000).
+  --control                         Hidupkan hak kontrol mouse + keyboard
+                                    dari klien. Bawaan mati (hanya lihat).
 
 Kata sandi 6-8 karakter. Autentikasi VNC hanya memakai 8 karakter pertama.
 Gunakan hanya di jaringan lokal atau Tailscale. Jangan membuka port 5910

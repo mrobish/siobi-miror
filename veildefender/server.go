@@ -45,11 +45,12 @@ type server struct {
 	password string
 	name     string
 	capture  captureFunc
+	control  bool
 }
 
 // runServer mendengarkan di addr dan melayani klien sampai proses berhenti
 // atau listener gagal. Dipakai mode konsol dan session worker.
-func runServer(addr, password string, aspect aspectRatio, maxHeight int) error {
+func runServer(addr, password string, aspect aspectRatio, maxHeight int, control bool) error {
 	if warning, err := validatePassword(password); err != nil {
 		return err
 	} else if warning != "" {
@@ -59,9 +60,13 @@ func runServer(addr, password string, aspect aspectRatio, maxHeight int) error {
 	if err != nil {
 		return fmt.Errorf("dengarkan %s: %w", addr, err)
 	}
-	log.Printf("%s berjalan di %s (mirror saja, tanpa kontrol, perbandingan kiriman %s)", appName, ln.Addr(), aspect)
+	kontrol := "tanpa kontrol (hanya lihat)"
+	if control {
+		kontrol = "hak kontrol mouse + keyboard HIDUP"
+	}
+	log.Printf("%s berjalan di %s (%s, perbandingan kiriman %s)", appName, ln.Addr(), kontrol, aspect)
 
-	s := &server{password: password, name: appName, capture: wrapCapture(captureScreen, aspect, maxHeight)}
+	s := &server{password: password, name: appName, capture: wrapCapture(captureScreen, aspect, maxHeight), control: control}
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -149,6 +154,11 @@ func (s *server) handle(conn net.Conn) error {
 		return err
 	}
 
+	var injector *inputInjector
+	if s.control {
+		injector = newInputInjector(first.frame.width, first.frame.height)
+		log.Printf("hak kontrol hidup untuk sesi ini (mouse + keyboard)")
+	}
 	var previous *frame
 	bw := bufio.NewWriterSize(conn, 256*1024)
 	useZRLE := false
@@ -202,15 +212,25 @@ func (s *server) handle(conn net.Conn) error {
 					return
 				}
 				events <- clientEvent{kind: 3, incremental: req[0] != 0}
-			case 4: // KeyEvent: view-only, ignore.
-				if _, err := io.ReadFull(r, make([]byte, 7)); err != nil {
+			case 4: // KeyEvent: down(1) padding(2) keysym(4)
+				buf := make([]byte, 7)
+				if _, err := io.ReadFull(r, buf); err != nil {
 					events <- clientEvent{err: err}
 					return
 				}
-			case 5: // PointerEvent: view-only, ignore.
-				if _, err := io.ReadFull(r, make([]byte, 5)); err != nil {
+				if injector != nil {
+					injector.key(binary.BigEndian.Uint32(buf[3:7]), buf[0] != 0)
+				}
+			case 5: // PointerEvent: mask(1) x(2) y(2)
+				buf := make([]byte, 5)
+				if _, err := io.ReadFull(r, buf); err != nil {
 					events <- clientEvent{err: err}
 					return
+				}
+				if injector != nil {
+					injector.pointer(buf[0],
+						int(binary.BigEndian.Uint16(buf[1:3])),
+						int(binary.BigEndian.Uint16(buf[3:5])))
 				}
 			case 6: // ClientCutText
 				head := make([]byte, 7)
