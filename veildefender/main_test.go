@@ -29,8 +29,8 @@ func TestHandshakeAndRawUpdate(t *testing.T) {
 	s := &server{
 		password: "rahasia1",
 		name:     "Veil Defender",
-		capture: func() (*frame, error) {
-			return &frame{width: 4, height: 2, pixels: append([]byte(nil), pixels...)}, nil
+		capture: func() (*captured, error) {
+			return &captured{frame: &frame{width: 4, height: 2, pixels: append([]byte(nil), pixels...)}}, nil
 		},
 	}
 	client, serverConn := net.Pipe()

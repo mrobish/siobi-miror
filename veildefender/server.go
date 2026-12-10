@@ -24,7 +24,22 @@ type frame struct {
 	pixels []byte // BGRA, top-down
 }
 
-type captureFunc func() (*frame, error)
+// captured adalah hasil tangkapan beserta info perubahan dari GPU
+// (DXGI dirty/move rects) bila tersedia.
+type captured struct {
+	frame     *frame
+	dirty     []rect
+	moves     []moveRect
+	hasMeta   bool // dirty/moves valid dari DXGI
+	unchanged bool // tidak ada frame baru sejak tangkapan sebelumnya
+}
+
+type moveRect struct {
+	srcX, srcY int
+	dst        rect
+}
+
+type captureFunc func() (*captured, error)
 
 type server struct {
 	password string
@@ -130,7 +145,7 @@ func (s *server) handle(conn net.Conn) error {
 	if err != nil {
 		return err
 	}
-	if err := writeServerInit(conn, first.width, first.height, s.name); err != nil {
+	if err := writeServerInit(conn, first.frame.width, first.frame.height, s.name); err != nil {
 		return err
 	}
 
@@ -181,7 +196,7 @@ func (s *server) handle(conn net.Conn) error {
 			if err := writeUpdate(conn, previous, current, incremental, useZRLE, useCopyRect, zrle); err != nil {
 				return err
 			}
-			previous = current
+			previous = current.frame
 		case 4: // KeyEvent: view-only, ignore.
 			if _, err := io.ReadFull(r, make([]byte, 7)); err != nil {
 				return err
@@ -208,17 +223,22 @@ func (s *server) handle(conn net.Conn) error {
 	}
 }
 
-func (s *server) waitFrame(previous *frame, incremental bool) (*frame, error) {
+func (s *server) waitFrame(previous *frame, incremental bool) (*captured, error) {
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		current, err := s.capture()
 		if err != nil {
 			return nil, err
 		}
-		if !incremental || previous == nil || !framesEqual(previous, current) || time.Now().After(deadline) {
+		changed := !current.unchanged &&
+			(!current.hasMeta || len(current.dirty) > 0 || len(current.moves) > 0)
+		if !incremental || previous == nil || time.Now().After(deadline) {
 			return current, nil
 		}
-		time.Sleep(15 * time.Millisecond)
+		if changed && (current.hasMeta || !framesEqual(previous, current.frame)) {
+			return current, nil
+		}
+		time.Sleep(8 * time.Millisecond)
 	}
 }
 
@@ -243,9 +263,16 @@ func writeServerInit(w io.Writer, width, height int, name string) error {
 
 type rect struct{ x, y, w, h int }
 
-func writeUpdate(w io.Writer, previous, current *frame, incremental, useZRLE, useCopyRect bool, zrle *zrleEncoder) error {
+func writeUpdate(w io.Writer, previous *frame, cap *captured, incremental, useZRLE, useCopyRect bool, zrle *zrleEncoder) error {
+	current := cap.frame
 	// Deteksi scroll: kirim CopyRect untuk bagian yang hanya bergeser,
 	// lalu rectangle berubah dihitung terhadap hasil geseran itu.
+	// Jalur cepat DXGI: GPU sudah memberi tahu bagian yang berubah dan
+	// bergeser, tidak perlu membandingkan seluruh gambar.
+	if incremental && cap.hasMeta && previous != nil &&
+		previous.width == current.width && previous.height == current.height {
+		return writeMetaUpdate(w, cap, useZRLE, useCopyRect, zrle)
+	}
 	rects := changedRects(previous, current, incremental)
 	var copyDst *rect
 	var copySrcX, copySrcY int
@@ -314,6 +341,108 @@ func writeUpdate(w io.Writer, previous, current *frame, incremental, useZRLE, us
 			if _, err := w.Write(current.pixels[start : start+rc.w*4]); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// writeMetaUpdate mengirim update dari info perubahan DXGI: move rects
+// menjadi CopyRect, dirty rects menjadi rectangle ZRLE/Raw.
+func writeMetaUpdate(w io.Writer, cap *captured, useZRLE, useCopyRect bool, zrle *zrleEncoder) error {
+	current := cap.frame
+	var moves []moveRect
+	if useCopyRect {
+		for _, m := range cap.moves {
+			if clipped, ok := clipRect(m.dst, current.width, current.height); ok {
+				m.dst = clipped
+				moves = append(moves, m)
+			}
+		}
+	}
+	var rects []rect
+	for _, rc := range cap.dirty {
+		if clipped, ok := clipRect(rc, current.width, current.height); ok {
+			rects = append(rects, clipped)
+		}
+	}
+	if !useCopyRect && len(cap.moves) > 0 {
+		// Klien tidak mendukung CopyRect: kirim area tujuan geseran
+		// sebagai rectangle biasa.
+		for _, m := range cap.moves {
+			if clipped, ok := clipRect(m.dst, current.width, current.height); ok {
+				rects = append(rects, clipped)
+			}
+		}
+	}
+	if _, err := w.Write([]byte{0, 0}); err != nil {
+		return err
+	}
+	if err := binary.Write(w, binary.BigEndian, uint16(len(moves)+len(rects))); err != nil {
+		return err
+	}
+	for _, m := range moves {
+		for _, v := range []uint16{uint16(m.dst.x), uint16(m.dst.y), uint16(m.dst.w), uint16(m.dst.h)} {
+			if err := binary.Write(w, binary.BigEndian, v); err != nil {
+				return err
+			}
+		}
+		if err := binary.Write(w, binary.BigEndian, int32(1)); err != nil { // CopyRect
+			return err
+		}
+		if err := binary.Write(w, binary.BigEndian, uint16(m.srcX)); err != nil {
+			return err
+		}
+		if err := binary.Write(w, binary.BigEndian, uint16(m.srcY)); err != nil {
+			return err
+		}
+	}
+	for _, rc := range rects {
+		if err := writeRectData(w, current, rc, useZRLE, zrle); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func clipRect(rc rect, width, height int) (rect, bool) {
+	x0 := max(rc.x, 0)
+	y0 := max(rc.y, 0)
+	x1 := min(rc.x+rc.w, width)
+	y1 := min(rc.y+rc.h, height)
+	if x1 <= x0 || y1 <= y0 {
+		return rect{}, false
+	}
+	return rect{x0, y0, x1 - x0, y1 - y0}, true
+}
+
+func max(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+// writeRectData menulis satu rectangle ZRLE/Raw beserta headernya.
+func writeRectData(w io.Writer, current *frame, rc rect, useZRLE bool, zrle *zrleEncoder) error {
+	for _, v := range []uint16{uint16(rc.x), uint16(rc.y), uint16(rc.w), uint16(rc.h)} {
+		if err := binary.Write(w, binary.BigEndian, v); err != nil {
+			return err
+		}
+	}
+	encoding := int32(0) // Raw
+	if useZRLE {
+		encoding = 16 // ZRLE
+	}
+	if err := binary.Write(w, binary.BigEndian, encoding); err != nil {
+		return err
+	}
+	if useZRLE {
+		return zrle.writeRect(w, current, rc)
+	}
+	for y := rc.y; y < rc.y+rc.h; y++ {
+		start := (y*current.width + rc.x) * 4
+		if _, err := w.Write(current.pixels[start : start+rc.w*4]); err != nil {
+			return err
 		}
 	}
 	return nil

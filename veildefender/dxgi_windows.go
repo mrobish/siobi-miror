@@ -88,7 +88,7 @@ var (
 
 // captureDXGI mengambil frame desktop lewat DXGI. Mengembalikan galat
 // bila DXGI tidak tersedia agar pemanggil memakai GDI.
-func captureDXGI() (*frame, error) {
+func captureDXGI() (*captured, error) {
 	dxgiMu.Lock()
 	defer dxgiMu.Unlock()
 	if dxgiFailed {
@@ -192,13 +192,13 @@ func (d *dxgiDuplication) release() {
 
 // acquire mengambil frame terbaru. Bila tidak ada frame baru, frame
 // terakhir dikembalikan apa adanya.
-func (d *dxgiDuplication) acquire() (*frame, error) {
+func (d *dxgiDuplication) acquire() (*captured, error) {
 	var frameInfo [64]byte
 	var resource uintptr
 	hr := comCall(d.duplication, 8, 0, uintptr(unsafe.Pointer(&frameInfo[0])), uintptr(unsafe.Pointer(&resource))) // AcquireNextFrame(0ms)
 	if uint32(hr) == 0x887a0027 {                                                                                  // DXGI_ERROR_WAIT_TIMEOUT: tidak ada frame baru
 		if d.lastFrame != nil {
-			return d.lastFrame, nil
+			return &captured{frame: d.lastFrame, hasMeta: true, unchanged: true}, nil
 		}
 		// Frame pertama: tunggu sampai ada.
 		hr = comCall(d.duplication, 8, 1000, uintptr(unsafe.Pointer(&frameInfo[0])), uintptr(unsafe.Pointer(&resource)))
@@ -208,6 +208,8 @@ func (d *dxgiDuplication) acquire() (*frame, error) {
 	}
 	defer comCall(d.duplication, 14) // ReleaseFrame
 	defer comRelease(resource)
+
+	dirty, moves := d.frameMetadata(&frameInfo)
 
 	texture, err := comQueryInterface(resource, &iidID3D11Texture2D)
 	if err != nil {
@@ -254,5 +256,38 @@ func (d *dxgiDuplication) acquire() (*frame, error) {
 	// Format DXGI B8G8R8A8 sama dengan BGRA yang dipakai server.
 	f := &frame{width: width, height: height, pixels: pixels}
 	d.lastFrame = f
-	return f, nil
+	return &captured{frame: f, dirty: dirty, moves: moves, hasMeta: true}, nil
+}
+
+// frameMetadata membaca dirty rects dan move rects dari DXGI untuk frame
+// yang sedang dipegang. TotalMetadataBufferSize ada di offset 40 pada
+// DXGI_OUTDUPL_FRAME_INFO.
+func (d *dxgiDuplication) frameMetadata(frameInfo *[64]byte) ([]rect, []moveRect) {
+	total := *(*uint32)(unsafe.Pointer(&frameInfo[40]))
+	if total == 0 || total > 16<<20 {
+		return nil, nil
+	}
+	buf := make([]byte, total)
+	var required uint32
+	var moves []moveRect
+	// GetFrameMoveRects (indeks 10): tiap entri 24 byte
+	// (SourcePoint x,y + DestinationRect left,top,right,bottom).
+	if hr := comCall(d.duplication, 10, uintptr(total), uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&required))); int32(hr) >= 0 {
+		for off := 0; off+24 <= int(required) && off+24 <= len(buf); off += 24 {
+			v := func(i int) int { return int(*(*int32)(unsafe.Pointer(&buf[off+i*4]))) }
+			moves = append(moves, moveRect{
+				srcX: v(0), srcY: v(1),
+				dst: rect{v(2), v(3), v(4) - v(2), v(5) - v(3)},
+			})
+		}
+	}
+	var dirty []rect
+	// GetFrameDirtyRects (indeks 9): tiap entri RECT 16 byte.
+	if hr := comCall(d.duplication, 9, uintptr(total), uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&required))); int32(hr) >= 0 {
+		for off := 0; off+16 <= int(required) && off+16 <= len(buf); off += 16 {
+			v := func(i int) int { return int(*(*int32)(unsafe.Pointer(&buf[off+i*4]))) }
+			dirty = append(dirty, rect{v(0), v(1), v(2) - v(0), v(3) - v(1)})
+		}
+	}
+	return dirty, moves
 }

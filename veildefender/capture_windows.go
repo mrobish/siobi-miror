@@ -59,11 +59,15 @@ type bitmapInfoHeader struct {
 }
 
 // captureScreen mencoba DXGI dulu, kembali ke GDI bila tidak tersedia.
-func captureScreen() (*frame, error) {
-	if f, err := captureDXGI(); err == nil {
-		return f, nil
+func captureScreen() (*captured, error) {
+	if cap, err := captureDXGI(); err == nil {
+		return cap, nil
 	}
-	return captureGDI()
+	f, err := captureGDI()
+	if err != nil {
+		return nil, err
+	}
+	return &captured{frame: f}, nil
 }
 
 func captureGDI() (*frame, error) {

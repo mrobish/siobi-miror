@@ -40,15 +40,15 @@ func TestStretchFrame(t *testing.T) {
 }
 
 func TestWrapCapture(t *testing.T) {
-	capture := func() (*frame, error) {
-		return &frame{width: 1280, height: 720, pixels: make([]byte, 1280*720*4)}, nil
+	capture := func() (*captured, error) {
+		return &captured{frame: &frame{width: 1280, height: 720, pixels: make([]byte, 1280*720*4)}}, nil
 	}
-	f, err := wrapCapture(capture, aspectRatio{w: 20, h: 9}, 0)()
-	if err != nil || f.width != 1600 || f.height != 720 {
-		t.Fatalf("hasil %v %v", f, err)
+	c, err := wrapCapture(capture, aspectRatio{w: 20, h: 9}, 0)()
+	if err != nil || c.frame.width != 1600 || c.frame.height != 720 {
+		t.Fatalf("hasil %v %v", c, err)
 	}
-	f, err = wrapCapture(capture, aspectOff, 0)()
-	if err != nil || f.width != 1280 {
-		t.Fatalf("off hasil %v %v", f, err)
+	c, err = wrapCapture(capture, aspectOff, 0)()
+	if err != nil || c.frame.width != 1280 {
+		t.Fatalf("off hasil %v %v", c, err)
 	}
 }

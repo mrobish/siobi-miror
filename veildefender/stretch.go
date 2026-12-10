@@ -118,25 +118,28 @@ func stretchFrame(src *frame, targetW int) *frame {
 }
 
 // wrapCapture membungkus fungsi tangkap agar hasilnya ditarik ke
-// perbandingan tujuan sebelum dikirim ke klien.
+// perbandingan tujuan sebelum dikirim ke klien. Info perubahan DXGI
+// ikut diskalakan ke koordinat gambar kiriman.
 func wrapCapture(capture captureFunc, aspect aspectRatio, maxHeight int) captureFunc {
 	if !aspect.enabled() && maxHeight <= 0 {
 		return capture
 	}
-	// Cache frame terakhir: layar diam tidak perlu ditarik ulang,
-	// dan frame yang sama membuat perbandingan berikutnya sekejap.
 	var mu sync.Mutex
 	var lastNative, lastStretched *frame
-	return func() (*frame, error) {
-		f, err := capture()
-		if err != nil || f == nil {
-			return f, err
+	return func() (*captured, error) {
+		cap, err := capture()
+		if err != nil || cap == nil || cap.frame == nil {
+			return cap, err
 		}
+		f := cap.frame
 		mu.Lock()
 		defer mu.Unlock()
-		if lastNative != nil && lastNative.width == f.width && lastNative.height == f.height &&
+		if cap.unchanged && lastStretched != nil {
+			return &captured{frame: lastStretched, hasMeta: cap.hasMeta, unchanged: true}, nil
+		}
+		if !cap.hasMeta && lastNative != nil && lastNative.width == f.width && lastNative.height == f.height &&
 			bytes.Equal(lastNative.pixels, f.pixels) {
-			return lastStretched, nil
+			return &captured{frame: lastStretched, unchanged: true}, nil
 		}
 		targetH := f.height
 		if maxHeight > 0 && targetH > maxHeight {
@@ -150,7 +153,29 @@ func wrapCapture(capture captureFunc, aspect aspectRatio, maxHeight int) capture
 		}
 		stretched := scaleFrame(f, targetW, targetH)
 		lastNative, lastStretched = f, stretched
-		return stretched, nil
+		out := &captured{frame: stretched, hasMeta: cap.hasMeta, unchanged: cap.unchanged}
+		if cap.hasMeta {
+			scaleX := float64(targetW) / float64(f.width)
+			scaleY := float64(targetH) / float64(f.height)
+			scaleRect := func(rc rect) rect {
+				x0 := int(float64(rc.x) * scaleX)
+				y0 := int(float64(rc.y) * scaleY)
+				x1 := int(float64(rc.x+rc.w)*scaleX + 0.999)
+				y1 := int(float64(rc.y+rc.h)*scaleY + 0.999)
+				return rect{x0, y0, x1 - x0, y1 - y0}
+			}
+			for _, rc := range cap.dirty {
+				out.dirty = append(out.dirty, scaleRect(rc))
+			}
+			for _, m := range cap.moves {
+				out.moves = append(out.moves, moveRect{
+					srcX: int(float64(m.srcX) * scaleX),
+					srcY: int(float64(m.srcY) * scaleY),
+					dst:  scaleRect(m.dst),
+				})
+			}
+		}
+		return out, nil
 	}
 }
 
