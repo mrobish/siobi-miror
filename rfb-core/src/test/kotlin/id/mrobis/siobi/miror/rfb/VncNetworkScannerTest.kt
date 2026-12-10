@@ -135,15 +135,15 @@ class VncNetworkScannerTest {
     }
 
     @Test
-    fun scanPortsDefaultIncludesVncAndVeilDefender() {
+    fun scanPortsDefaultIncludesVncAndAlternatePort() {
         assertEquals(listOf(5900, 5910), VncNetworkScanner.SCAN_PORTS)
-        assertEquals(5910, VncNetworkScanner.VEIL_DEFENDER_PORT)
+        assertEquals(5910, VncNetworkScanner.ALTERNATE_VNC_PORT)
     }
 
     @Test
     fun scanSubnetProbesBothPortsAndReportsFoundPorts() {
         // Dua server banner RFB sungguhan di port efemeral berbeda pada host yang sama,
-        // meniru VNC (5900) dan Veil Defender (5910) berjalan berdampingan.
+        // meniru VNC di port 5900 dan 5910 berjalan berdampingan.
         val servers = List(2) { ServerSocket(0) }
         try {
             val threads = servers.map { server ->

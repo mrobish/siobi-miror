@@ -28,17 +28,17 @@ data class SubnetScanPlan(
 
 /**
  * Pemindai server VNC di subnet Wi-Fi lokal (hanya alamat privat RFC1918, maksimal /24,
- * port 5900 untuk VNC biasa dan 5910 untuk Veil Defender). Pemindaian HANYA membaca
+ * port 5900 untuk VNC biasa dan 5910 untuk server VNC port alternatif). Pemindaian HANYA membaca
  * banner RFB lalu segera menutup koneksi;
  * tidak pernah mengirim permintaan autentikasi atau mencoba kata sandi.
  */
 object VncNetworkScanner {
 
     const val VNC_PORT = 5900
-    const val VEIL_DEFENDER_PORT = 5910
+    const val ALTERNATE_VNC_PORT = 5910
 
-    /** Port yang dipindai secara bawaan: VNC biasa dan Veil Defender. */
-    val SCAN_PORTS: List<Int> = listOf(VNC_PORT, VEIL_DEFENDER_PORT)
+    /** Port yang dipindai secara bawaan: VNC biasa dan port alternatif. */
+    val SCAN_PORTS: List<Int> = listOf(VNC_PORT, ALTERNATE_VNC_PORT)
     const val DEFAULT_TIMEOUT_MS = 400
     const val DEFAULT_CONCURRENCY = 32
     const val MAX_PREFIX_HOSTS = 254
