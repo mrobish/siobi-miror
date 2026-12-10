@@ -1,0 +1,109 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+const (
+	appName       = "Veil Defender"
+	serviceName   = "VeilDefender"
+	defaultAddr   = "0.0.0.0:5910"
+	defaultPort   = 5910
+	envPassword   = "VEIL_DEFENDER_PASSWORD"
+	envPasswordVM = "VEILMASTER_PASSWORD"
+)
+
+type runMode int
+
+const (
+	modeConsole runMode = iota
+	modeService
+	modeSessionWorker
+	modeSetPassword
+	modeHelp
+)
+
+type options struct {
+	mode runMode
+	addr string
+}
+
+// parseArgs membaca argumen baris perintah VeilDefender.exe.
+//
+// Tanpa argumen berarti mode konsol (untuk pengembangan). Mode lain dipilih
+// dengan satu bendera: --console, --service, --session-worker,
+// --set-password, atau --help. Alamat dengar bisa diganti dengan
+// --addr host:port atau --addr=host:port (mode konsol dan worker).
+func parseArgs(args []string) (options, error) {
+	opts := options{mode: modeConsole, addr: defaultAddr}
+	modeSet := false
+	setMode := func(m runMode, flag string) error {
+		if modeSet && opts.mode != m {
+			return fmt.Errorf("bendera mode %s bertentangan dengan mode yang sudah dipilih", flag)
+		}
+		opts.mode = m
+		modeSet = true
+		return nil
+	}
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--console":
+			if err := setMode(modeConsole, arg); err != nil {
+				return opts, err
+			}
+		case arg == "--service":
+			if err := setMode(modeService, arg); err != nil {
+				return opts, err
+			}
+		case arg == "--session-worker":
+			if err := setMode(modeSessionWorker, arg); err != nil {
+				return opts, err
+			}
+		case arg == "--set-password":
+			if err := setMode(modeSetPassword, arg); err != nil {
+				return opts, err
+			}
+		case arg == "--help" || arg == "-h" || arg == "help":
+			if err := setMode(modeHelp, arg); err != nil {
+				return opts, err
+			}
+		case arg == "--addr":
+			if i+1 >= len(args) {
+				return opts, fmt.Errorf("--addr butuh nilai host:port")
+			}
+			i++
+			opts.addr = args[i]
+		case strings.HasPrefix(arg, "--addr="):
+			opts.addr = strings.TrimPrefix(arg, "--addr=")
+		default:
+			return opts, fmt.Errorf("argumen tidak dikenal: %s", arg)
+		}
+	}
+	if opts.addr == "" {
+		return opts, fmt.Errorf("alamat dengar tidak boleh kosong")
+	}
+	return opts, nil
+}
+
+const usageText = `Veil Defender - server mirror layar Windows untuk siobi miror.
+Mirror saja: mouse dan keyboard dari tablet tidak diteruskan ke komputer.
+
+Pemakaian:
+  VeilDefender.exe                  Mode konsol (pengembangan), port 5910.
+  VeilDefender.exe --console        Sama seperti tanpa argumen.
+  VeilDefender.exe --service        Jalan sebagai Windows Service (dipanggil SCM).
+  VeilDefender.exe --session-worker Worker tersembunyi di sesi pengguna (dipanggil service).
+  VeilDefender.exe --set-password   Baca kata sandi dari stdin, simpan terenkripsi DPAPI
+                                    ke %ProgramData%\VeilDefender\config.dat.
+  VeilDefender.exe --help           Tampilkan bantuan ini.
+
+Pilihan:
+  --addr host:port                  Alamat dengar (bawaan 0.0.0.0:5910).
+
+Kata sandi 6-8 karakter. Autentikasi VNC hanya memakai 8 karakter pertama.
+Gunakan hanya di jaringan lokal atau Tailscale. Jangan membuka port 5910
+ke internet publik.
+`
