@@ -1,0 +1,328 @@
+package main
+
+import (
+	"bufio"
+	"crypto/des"
+	"crypto/rand"
+	"encoding/binary"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"os"
+	"strings"
+	"time"
+)
+
+type frame struct {
+	width  int
+	height int
+	pixels []byte // BGRA, top-down
+}
+
+type captureFunc func() (*frame, error)
+
+type server struct {
+	password string
+	name     string
+	capture  captureFunc
+}
+
+func main() {
+	addr := flag.String("addr", "0.0.0.0:5900", "alamat dengar, contoh 0.0.0.0:5900")
+	flag.Parse()
+
+	password := os.Getenv("VEILMASTER_PASSWORD")
+	if password == "" {
+		fmt.Print("Buat kata sandi Veilmaster (6-8 karakter): ")
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil && line == "" {
+			log.Fatal(err)
+		}
+		password = strings.TrimRight(line, "\r\n")
+	}
+	if len(password) < 6 {
+		log.Fatal("kata sandi minimal 6 karakter")
+	}
+	if len(password) > 8 {
+		fmt.Println("Catatan: autentikasi VNC hanya memakai 8 karakter pertama.")
+	}
+
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("Veilmaster berjalan di %s\n", ln.Addr())
+	fmt.Println("Mode mirror saja: mouse dan keyboard dari tablet tidak diteruskan.")
+	fmt.Println("Tekan Ctrl+C untuk berhenti.")
+
+	s := &server{password: password, name: "Veilmaster", capture: captureScreen}
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			log.Printf("terima sambungan: %v", err)
+			continue
+		}
+		go func() {
+			log.Printf("sambungan dari %s", conn.RemoteAddr())
+			if err := s.handle(conn); err != nil {
+				log.Printf("sesi %s selesai: %v", conn.RemoteAddr(), err)
+			} else {
+				log.Printf("sesi %s selesai", conn.RemoteAddr())
+			}
+		}()
+	}
+}
+
+func (s *server) handle(conn net.Conn) error {
+	defer conn.Close()
+	r := bufio.NewReader(conn)
+
+	if _, err := io.WriteString(conn, "RFB 003.008\n"); err != nil {
+		return err
+	}
+	version := make([]byte, 12)
+	if _, err := io.ReadFull(r, version); err != nil {
+		return err
+	}
+	if string(version) != "RFB 003.008\n" && string(version) != "RFB 003.007\n" {
+		return fmt.Errorf("versi RFB tidak didukung: %q", string(version))
+	}
+
+	// Security types: VNC Authentication only.
+	if _, err := conn.Write([]byte{1, 2}); err != nil {
+		return err
+	}
+	choice := make([]byte, 1)
+	if _, err := io.ReadFull(r, choice); err != nil {
+		return err
+	}
+	if choice[0] != 2 {
+		return errors.New("klien tidak memilih autentikasi VNC")
+	}
+	challenge := make([]byte, 16)
+	if _, err := rand.Read(challenge); err != nil {
+		return err
+	}
+	if _, err := conn.Write(challenge); err != nil {
+		return err
+	}
+	response := make([]byte, 16)
+	if _, err := io.ReadFull(r, response); err != nil {
+		return err
+	}
+	expected, err := vncAuthResponse(s.password, challenge)
+	if err != nil {
+		return err
+	}
+	if string(response) != string(expected) {
+		reason := "kata sandi salah"
+		_ = binary.Write(conn, binary.BigEndian, uint32(1))
+		_ = binary.Write(conn, binary.BigEndian, uint32(len(reason)))
+		_, _ = io.WriteString(conn, reason)
+		return errors.New("autentikasi gagal")
+	}
+	if err := binary.Write(conn, binary.BigEndian, uint32(0)); err != nil {
+		return err
+	}
+
+	// ClientInit (shared flag), ignored: view-only server.
+	if _, err := io.ReadFull(r, make([]byte, 1)); err != nil {
+		return err
+	}
+	first, err := s.capture()
+	if err != nil {
+		return err
+	}
+	if err := writeServerInit(conn, first.width, first.height, s.name); err != nil {
+		return err
+	}
+
+	var previous *frame
+	for {
+		msgType := make([]byte, 1)
+		if _, err := io.ReadFull(r, msgType); err != nil {
+			return err
+		}
+		switch msgType[0] {
+		case 0: // SetPixelFormat
+			if _, err := io.ReadFull(r, make([]byte, 19)); err != nil {
+				return err
+			}
+		case 2: // SetEncodings
+			head := make([]byte, 3)
+			if _, err := io.ReadFull(r, head); err != nil {
+				return err
+			}
+			count := int(binary.BigEndian.Uint16(head[1:3]))
+			if _, err := io.ReadFull(r, make([]byte, count*4)); err != nil {
+				return err
+			}
+		case 3: // FramebufferUpdateRequest
+			req := make([]byte, 9)
+			if _, err := io.ReadFull(r, req); err != nil {
+				return err
+			}
+			incremental := req[0] != 0
+			current, err := s.waitFrame(previous, incremental)
+			if err != nil {
+				return err
+			}
+			if err := writeUpdate(conn, previous, current, incremental); err != nil {
+				return err
+			}
+			previous = current
+		case 4: // KeyEvent: view-only, ignore.
+			if _, err := io.ReadFull(r, make([]byte, 7)); err != nil {
+				return err
+			}
+		case 5: // PointerEvent: view-only, ignore.
+			if _, err := io.ReadFull(r, make([]byte, 5)); err != nil {
+				return err
+			}
+		case 6: // ClientCutText
+			head := make([]byte, 7)
+			if _, err := io.ReadFull(r, head); err != nil {
+				return err
+			}
+			length := binary.BigEndian.Uint32(head[3:7])
+			if length > 1<<20 {
+				return errors.New("clipboard terlalu besar")
+			}
+			if _, err := io.CopyN(io.Discard, r, int64(length)); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("pesan klien tidak dikenal: %d", msgType[0])
+		}
+	}
+}
+
+func (s *server) waitFrame(previous *frame, incremental bool) (*frame, error) {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		current, err := s.capture()
+		if err != nil {
+			return nil, err
+		}
+		if !incremental || previous == nil || !framesEqual(previous, current) || time.Now().After(deadline) {
+			return current, nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func writeServerInit(w io.Writer, width, height int, name string) error {
+	if err := binary.Write(w, binary.BigEndian, uint16(width)); err != nil {
+		return err
+	}
+	if err := binary.Write(w, binary.BigEndian, uint16(height)); err != nil {
+		return err
+	}
+	// 32bpp, depth 24, little-endian, true colour, max 255, shifts R16 G8 B0.
+	pixelFormat := []byte{32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 16, 8, 0, 0, 0, 0}
+	if _, err := w.Write(pixelFormat); err != nil {
+		return err
+	}
+	if err := binary.Write(w, binary.BigEndian, uint32(len(name))); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, name)
+	return err
+}
+
+type rect struct{ x, y, w, h int }
+
+func writeUpdate(w io.Writer, previous, current *frame, incremental bool) error {
+	rects := changedRects(previous, current, incremental)
+	if _, err := w.Write([]byte{0, 0}); err != nil {
+		return err
+	}
+	if err := binary.Write(w, binary.BigEndian, uint16(len(rects))); err != nil {
+		return err
+	}
+	for _, rc := range rects {
+		for _, v := range []uint16{uint16(rc.x), uint16(rc.y), uint16(rc.w), uint16(rc.h)} {
+			if err := binary.Write(w, binary.BigEndian, v); err != nil {
+				return err
+			}
+		}
+		if err := binary.Write(w, binary.BigEndian, int32(0)); err != nil { // Raw
+			return err
+		}
+		for y := rc.y; y < rc.y+rc.h; y++ {
+			start := (y*current.width + rc.x) * 4
+			if _, err := w.Write(current.pixels[start : start+rc.w*4]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func changedRects(previous, current *frame, incremental bool) []rect {
+	if !incremental || previous == nil || previous.width != current.width || previous.height != current.height {
+		return []rect{{0, 0, current.width, current.height}}
+	}
+	const tile = 64
+	var rects []rect
+	for y := 0; y < current.height; y += tile {
+		for x := 0; x < current.width; x += tile {
+			w := min(tile, current.width-x)
+			h := min(tile, current.height-y)
+			if tileChanged(previous, current, x, y, w, h) {
+				rects = append(rects, rect{x, y, w, h})
+			}
+		}
+	}
+	return rects
+}
+
+func tileChanged(a, b *frame, x, y, w, h int) bool {
+	for row := y; row < y+h; row++ {
+		start := (row*a.width + x) * 4
+		if string(a.pixels[start:start+w*4]) != string(b.pixels[start:start+w*4]) {
+			return true
+		}
+	}
+	return false
+}
+
+func framesEqual(a, b *frame) bool {
+	return a.width == b.width && a.height == b.height && string(a.pixels) == string(b.pixels)
+}
+
+func vncAuthResponse(password string, challenge []byte) ([]byte, error) {
+	if len(challenge) != 16 {
+		return nil, errors.New("tantangan harus 16 byte")
+	}
+	key := make([]byte, 8)
+	copy(key, password)
+	for i, b := range key {
+		key[i] = reverseBits(b)
+	}
+	block, err := des.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]byte, 16)
+	block.Encrypt(out[:8], challenge[:8])
+	block.Encrypt(out[8:], challenge[8:])
+	return out, nil
+}
+
+func reverseBits(b byte) byte {
+	b = (b&0x55)<<1 | (b&0xaa)>>1
+	b = (b&0x33)<<2 | (b&0xcc)>>2
+	b = (b&0x0f)<<4 | (b&0xf0)>>4
+	return b
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
