@@ -22,14 +22,16 @@ const (
 	modeService
 	modeSessionWorker
 	modeSetPassword
+	modeTestH264
 	modeHelp
 )
 
 type options struct {
-	mode      runMode
-	addr      string
-	aspect    aspectRatio
-	maxHeight int
+	mode        runMode
+	addr        string
+	aspect      aspectRatio
+	maxHeight   int
+	h264Bitrate int
 }
 
 // parseArgs membaca argumen baris perintah VeilDefender.exe.
@@ -39,7 +41,7 @@ type options struct {
 // --set-password, atau --help. Alamat dengar bisa diganti dengan
 // --addr host:port atau --addr=host:port (mode konsol dan worker).
 func parseArgs(args []string) (options, error) {
-	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}, maxHeight: 864}
+	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}, maxHeight: 864, h264Bitrate: 8_000_000}
 	modeSet := false
 	setMode := func(m runMode, flag string) error {
 		if modeSet && opts.mode != m {
@@ -69,6 +71,16 @@ func parseArgs(args []string) (options, error) {
 			if err := setMode(modeSetPassword, arg); err != nil {
 				return opts, err
 			}
+		case arg == "--test-h264":
+			if err := setMode(modeTestH264, arg); err != nil {
+				return opts, err
+			}
+		case strings.HasPrefix(arg, "--h264-bitrate="):
+			n, err := strconv.Atoi(strings.TrimPrefix(arg, "--h264-bitrate="))
+			if err != nil || n < 100_000 || n > 100_000_000 {
+				return opts, fmt.Errorf("bitrate H.264 tidak wajar: %q", arg)
+			}
+			opts.h264Bitrate = n
 		case arg == "--help" || arg == "-h" || arg == "help":
 			if err := setMode(modeHelp, arg); err != nil {
 				return opts, err
@@ -123,6 +135,8 @@ Pemakaian:
   VeilDefender.exe --session-worker Worker tersembunyi di sesi pengguna (dipanggil service).
   VeilDefender.exe --set-password   Baca kata sandi dari stdin, simpan terenkripsi DPAPI
                                     ke %ProgramData%\VeilDefender\config.dat.
+  VeilDefender.exe --test-h264      Uji encoder H.264 hardware (QuickSync/AMF)
+                                    tanpa klien; keluar 0 bila lulus.
   VeilDefender.exe --help           Tampilkan bantuan ini.
 
 Pilihan:
@@ -132,6 +146,7 @@ Pilihan:
                                     untuk HP). --aspect=off mengirim ukuran
                                     asli desktop. Untuk tablet 16:10 pakai
                                     --aspect=16:10.
+  --h264-bitrate=BPS                Bitrate encoder H.264 (bawaan 8000000).
 
 Kata sandi 6-8 karakter. Autentikasi VNC hanya memakai 8 karakter pertama.
 Gunakan hanya di jaringan lokal atau Tailscale. Jangan membuka port 5910

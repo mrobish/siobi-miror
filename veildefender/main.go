@@ -28,6 +28,11 @@ func main() {
 			log.Fatalf("set-password: %v", err)
 		}
 		fmt.Println("Kata sandi tersimpan terenkripsi (DPAPI) di %ProgramData%\\VeilDefender\\config.dat.")
+	case modeTestH264:
+		if err := runTestH264(opts.h264Bitrate); err != nil {
+			fmt.Fprintf(os.Stderr, "Uji H.264 gagal: %v\n", err)
+			os.Exit(1)
+		}
 	case modeService:
 		setupFileLog()
 		if err := runService(opts.aspect, opts.maxHeight); err != nil {
