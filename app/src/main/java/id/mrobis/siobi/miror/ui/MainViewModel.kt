@@ -127,9 +127,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var userWantsDisconnect = false
     private var reconnectAttempts = 0
+    private var reconnectJob: Job? = null
+    private var effectiveAutoQuality = 1
+    private var lastAutoQualityChangeMs = 0L
+    private var stillSeconds = 0
 
-    /** Kualitas gambar: 0 jernih, 1 seimbang, 2 hemat data. */
-    private val _qualityMode = MutableStateFlow(prefs.getInt(KEY_QUALITY_MODE, 1))
+    /** Kualitas gambar: 0 jernih, 1 seimbang, 2 hemat data, 3 otomatis. */
+    private val _qualityMode = MutableStateFlow(prefs.getInt(KEY_QUALITY_MODE, 3))
     val qualityMode: StateFlow<Int> = _qualityMode.asStateFlow()
 
     /** Statistik koneksi: frame per detik. */
@@ -193,6 +197,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 when (state) {
                     is RfbConnectionState.Connected -> {
                         reconnectAttempts = 0
+                        reconnectJob?.cancel()
+                        reconnectJob = null
                         val host = _activeHost.value
                         if (host != null) {
                             val updated = host.copy(
@@ -205,15 +211,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     is RfbConnectionState.Error -> {
                         val host = _activeHost.value
                         if (!userWantsDisconnect && host != null &&
-                            _screen.value == AppScreen.MIRROR && reconnectAttempts < 5
+                            _screen.value == AppScreen.MIRROR && reconnectAttempts < 8 &&
+                            reconnectJob?.isActive != true
                         ) {
                             reconnectAttempts++
-                            _notice.value =
-                                "Koneksi terputus, menyambung ulang ($reconnectAttempts/5)..."
-                            delay(3_000)
-                            if (!userWantsDisconnect && _screen.value == AppScreen.MIRROR) {
-                                connectInternal(host)
+                            val attempt = reconnectAttempts
+                            val waitSeconds = when (attempt) {
+                                1 -> 1L
+                                2 -> 2L
+                                3 -> 4L
+                                4 -> 8L
+                                5 -> 15L
+                                else -> 30L
                             }
+                            _notice.value =
+                                "Koneksi terputus. Menyambung ulang dalam $waitSeconds detik ($attempt/8)..."
+                            reconnectJob = viewModelScope.launch {
+                                delay(waitSeconds * 1_000)
+                                if (!userWantsDisconnect && _screen.value == AppScreen.MIRROR &&
+                                    _activeHost.value?.id == host.id
+                                ) {
+                                    connectInternal(host)
+                                }
+                            }
+                        } else if (reconnectAttempts >= 8) {
+                            _notice.value =
+                                "Belum berhasil menyambung ulang. Periksa Wi-Fi lalu ketuk Sambung Ulang."
                         }
                     }
                     else -> Unit
@@ -228,20 +251,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             while (isActive) {
                 delay(1_000)
                 val frames = rfbClient.framesReceived
-                _statsFps.value = (frames - lastFrames).toInt().coerceAtLeast(0)
+                val fps = (frames - lastFrames).toInt().coerceAtLeast(0)
+                _statsFps.value = fps
                 lastFrames = frames
+                adjustAutoQuality(fps)
             }
         }
     }
 
+    private fun adjustAutoQuality(fps: Int) {
+        if (_qualityMode.value != 3 || connectionState.value !is RfbConnectionState.Connected) {
+            stillSeconds = 0
+            return
+        }
+        stillSeconds = if (fps == 0) stillSeconds + 1 else 0
+        val target = when {
+            stillSeconds >= 3 -> 0 // layar diam: tampilkan sejernih mungkin
+            fps in 1..5 -> 2 // gerakan tersendat: hemat data
+            fps in 6..14 -> 1
+            else -> 0
+        }
+        val now = System.currentTimeMillis()
+        if (target != effectiveAutoQuality && now - lastAutoQualityChangeMs >= 4_000) {
+            effectiveAutoQuality = target
+            lastAutoQualityChangeMs = now
+            rfbClient.setQualityMode(target)
+        }
+    }
+
     fun cycleQualityMode() {
-        val next = (_qualityMode.value + 1) % 3
+        val next = (_qualityMode.value + 1) % 4
         _qualityMode.value = next
         prefs.edit().putInt(KEY_QUALITY_MODE, next).apply()
+        if (next != 3) {
+            effectiveAutoQuality = next
+            rfbClient.setQualityMode(next)
+        } else {
+            effectiveAutoQuality = 1
+            lastAutoQualityChangeMs = 0L
+            rfbClient.setQualityMode(1)
+        }
         _notice.value = when (next) {
-            0 -> "Kualitas Jernih. Berlaku pada koneksi berikutnya."
-            2 -> "Kualitas Hemat data. Berlaku pada koneksi berikutnya."
-            else -> "Kualitas Seimbang. Berlaku pada koneksi berikutnya."
+            0 -> "Kualitas Jernih."
+            2 -> "Kualitas Hemat data."
+            3 -> "Kualitas Otomatis menyesuaikan gerakan dan jaringan."
+            else -> "Kualitas Seimbang."
         }
     }
 
@@ -542,6 +596,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun connectToHost(host: HostProfile) {
         userWantsDisconnect = false
         reconnectAttempts = 0
+        reconnectJob?.cancel()
+        reconnectJob = null
         connectInternal(host)
     }
 
@@ -573,6 +629,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun disconnectSession() {
         userWantsDisconnect = true
+        reconnectJob?.cancel()
+        reconnectJob = null
         releaseActiveModifiers()
         rfbClient.disconnect()
     }

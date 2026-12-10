@@ -1061,10 +1061,11 @@ fun MirrorScreen(
                     when (qualityMode) {
                         0 -> "Jernih"
                         2 -> "Hemat"
+                        3 -> "Otomatis"
                         else -> "Seimbang"
                     },
                     Icons.Rounded.HighQuality,
-                    qualityMode != 1
+                    qualityMode != 3
                 ) { onCycleQuality() },
                 FloatingAction("Tombol", Icons.Rounded.Keyboard, showSpecialKeys) {
                     showSpecialKeys = !showSpecialKeys
@@ -1807,10 +1808,11 @@ private fun MirrorMoreSheet(
                     when (qualityMode) {
                         0 -> "Jernih"
                         2 -> "Hemat"
+                        3 -> "Otomatis"
                         else -> "Seimbang"
                     },
                     Icons.Rounded.HighQuality,
-                    qualityMode != 1
+                    qualityMode != 3
                 ) { onCycleQuality() }
                 MoreTile(
                     if (isRecording) "Stop Rekam" else "Rekam",

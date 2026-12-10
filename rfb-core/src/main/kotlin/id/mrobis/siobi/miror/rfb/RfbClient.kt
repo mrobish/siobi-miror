@@ -163,6 +163,35 @@ class RfbClient(
         }
     }
 
+    /** Mengganti tingkat kompresi tanpa memutus sesi. Mode 3 (Otomatis) mulai dari Seimbang. */
+    fun setQualityMode(mode: Int) {
+        val config = activeConfig ?: return
+        val compressionPseudo = when (mode) {
+            0 -> -254
+            2 -> -247
+            else -> -250
+        }
+        val baseEncodings = if (config.enableZrle) {
+            intArrayOf(
+                RfbEncoding.COPY_RECT,
+                RfbEncoding.ZRLE,
+                RfbEncoding.RAW,
+                RfbEncoding.DESKTOP_SIZE,
+                RfbEncoding.CURSOR
+            )
+        } else {
+            intArrayOf(
+                RfbEncoding.COPY_RECT,
+                RfbEncoding.RAW,
+                RfbEncoding.DESKTOP_SIZE,
+                RfbEncoding.CURSOR
+            )
+        }
+        enqueueWrite { out ->
+            RfbProtocolCodec.writeSetEncodings(out, baseEncodings + compressionPseudo)
+        }
+    }
+
     fun requestFullUpdate() {
         val w = framebuffer.width
         val h = framebuffer.height

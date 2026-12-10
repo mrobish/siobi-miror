@@ -166,7 +166,7 @@ class VncNetworkScannerTest {
                 targets = listOf("127.0.0.1")
             )
             var maxProgress: Pair<Int, Int>? = null
-            val foundViaCallback = mutableListOf<DiscoveredVncHost>()
+            val foundViaCallback = java.util.Collections.synchronizedList(mutableListOf<DiscoveredVncHost>())
             val results = runBlocking {
                 VncNetworkScanner.scanSubnet(
                     plan = plan,

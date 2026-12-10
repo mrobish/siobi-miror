@@ -247,6 +247,7 @@ fun HostListScreen(
                         contentPadding = PaddingValues(bottom = 88.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        item { ModernHeroBanner() }
                         item {
                             ScanNetworkBannerButton(onClick = onStartNetworkScan)
                         }
@@ -289,6 +290,7 @@ fun HostListScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    item { ModernHeroBanner() }
                     item {
                         ScanNetworkBannerButton(onClick = onStartNetworkScan)
                     }
@@ -364,6 +366,49 @@ fun HostListScreen(
                 }
             }
         )
+    }
+}
+
+
+@Composable
+private fun ModernHeroBanner() {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(10.dp, RoundedCornerShape(28.dp)),
+        shape = RoundedCornerShape(28.dp),
+        color = Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF073B3A), Color(0xFF0E7490), Color(0xFF22C55E))
+                    )
+                )
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Layar laptop, dekat di tangan",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Kualitas otomatis dan sambung ulang pintar siap menjaga sesi tetap nyaman.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.88f)
+                )
+            }
+            CaterpillarAnimation(
+                modifier = Modifier
+                    .width(132.dp)
+                    .height(82.dp)
+            )
+        }
     }
 }
 
@@ -454,28 +499,11 @@ private fun EmptyHostsView(
                 .widthIn(max = 400.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
+            CaterpillarAnimation(
                 modifier = Modifier
-                    .size(96.dp)
-                    .shadow(12.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary,
-                                Color(0xFF14A3B8)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Monitor,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = Color.White
-                )
-            }
+                    .width(190.dp)
+                    .height(118.dp)
+            )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = "Belum ada host VNC tersimpan",
