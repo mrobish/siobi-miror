@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Penuhi dari sisi server: frame tangkapan ditarik (stretch) ke perbandingan
@@ -103,11 +105,23 @@ func wrapCapture(capture captureFunc, aspect aspectRatio) captureFunc {
 	if !aspect.enabled() {
 		return capture
 	}
+	// Cache frame terakhir: layar diam tidak perlu ditarik ulang,
+	// dan frame yang sama membuat perbandingan berikutnya sekejap.
+	var mu sync.Mutex
+	var lastNative, lastStretched *frame
 	return func() (*frame, error) {
 		f, err := capture()
 		if err != nil || f == nil {
 			return f, err
 		}
-		return stretchFrame(f, aspect.targetWidth(f.height)), nil
+		mu.Lock()
+		defer mu.Unlock()
+		if lastNative != nil && lastNative.width == f.width && lastNative.height == f.height &&
+			bytes.Equal(lastNative.pixels, f.pixels) {
+			return lastStretched, nil
+		}
+		stretched := stretchFrame(f, aspect.targetWidth(f.height))
+		lastNative, lastStretched = f, stretched
+		return stretched, nil
 	}
 }

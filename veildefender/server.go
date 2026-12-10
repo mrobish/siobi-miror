@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/des"
 	"crypto/rand"
 	"encoding/binary"
@@ -54,6 +55,9 @@ func runServer(addr, password string, aspect aspectRatio) error {
 			log.Printf("terima sambungan: %v", err)
 			time.Sleep(200 * time.Millisecond)
 			continue
+		}
+		if tcp, ok := conn.(*net.TCPConn); ok {
+			tcp.SetNoDelay(true)
 		}
 		go func(conn net.Conn) {
 			log.Printf("sambungan dari %s", conn.RemoteAddr())
@@ -209,7 +213,7 @@ func (s *server) waitFrame(previous *frame, incremental bool) (*frame, error) {
 		if !incremental || previous == nil || !framesEqual(previous, current) || time.Now().After(deadline) {
 			return current, nil
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(15 * time.Millisecond)
 	}
 }
 
@@ -278,12 +282,21 @@ func changedRects(previous, current *frame, incremental bool) []rect {
 	const tile = 64
 	var rects []rect
 	for y := 0; y < current.height; y += tile {
+		h := min(tile, current.height-y)
+		runStart := -1
 		for x := 0; x < current.width; x += tile {
 			w := min(tile, current.width-x)
-			h := min(tile, current.height-y)
-			if tileChanged(previous, current, x, y, w, h) {
-				rects = append(rects, rect{x, y, w, h})
+			changed := tileChanged(previous, current, x, y, w, h)
+			if changed && runStart < 0 {
+				runStart = x
 			}
+			if !changed && runStart >= 0 {
+				rects = append(rects, rect{runStart, y, x - runStart, h})
+				runStart = -1
+			}
+		}
+		if runStart >= 0 {
+			rects = append(rects, rect{runStart, y, current.width - runStart, h})
 		}
 	}
 	return rects
@@ -292,7 +305,7 @@ func changedRects(previous, current *frame, incremental bool) []rect {
 func tileChanged(a, b *frame, x, y, w, h int) bool {
 	for row := y; row < y+h; row++ {
 		start := (row*a.width + x) * 4
-		if string(a.pixels[start:start+w*4]) != string(b.pixels[start:start+w*4]) {
+		if !bytes.Equal(a.pixels[start:start+w*4], b.pixels[start:start+w*4]) {
 			return true
 		}
 	}
@@ -300,7 +313,10 @@ func tileChanged(a, b *frame, x, y, w, h int) bool {
 }
 
 func framesEqual(a, b *frame) bool {
-	return a.width == b.width && a.height == b.height && string(a.pixels) == string(b.pixels)
+	if a == b {
+		return true
+	}
+	return a.width == b.width && a.height == b.height && bytes.Equal(a.pixels, b.pixels)
 }
 
 func vncAuthResponse(password string, challenge []byte) ([]byte, error) {
