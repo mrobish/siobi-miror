@@ -58,7 +58,15 @@ type bitmapInfoHeader struct {
 	ClrImportant  uint32
 }
 
+// captureScreen mencoba DXGI dulu, kembali ke GDI bila tidak tersedia.
 func captureScreen() (*frame, error) {
+	if f, err := captureDXGI(); err == nil {
+		return f, nil
+	}
+	return captureGDI()
+}
+
+func captureGDI() (*frame, error) {
 	ensureDpiAwareness()
 	// Layar virtual: seluruh desktop fisik, termasuk monitor tambahan,
 	// dengan titik asal yang bisa negatif di kiri/atas monitor utama.
