@@ -19,18 +19,43 @@ $DataDir = Join-Path $env:ProgramData 'VeilDefender'
 $ConfigFile = Join-Path $DataDir 'config.dat'
 $LogFile = Join-Path $DataDir 'veildefender.log'
 
+function Write-Bilah([int]$Selesai, [int]$Total) {
+    $lebar = 40
+    $isi = [int]($lebar * $Selesai / $Total)
+    $bilah = ('█' * $isi) + ('░' * ($lebar - $isi))
+    Write-Host "  [$bilah] $Selesai/$Total" -ForegroundColor DarkCyan
+}
 function Write-Step([string]$Number, [string]$Text) {
     Write-Host ''
-    Write-Host "  [$Number] " -ForegroundColor Cyan -NoNewline
+    $bagian = $Number -split '/'
+    Write-Bilah ([int]$bagian[0]) ([int]$bagian[1])
+    Write-Host "  ◆ Langkah $Number  " -ForegroundColor Cyan -NoNewline
     Write-Host $Text -ForegroundColor White
 }
 function Write-Ok([string]$Text) {
-    Write-Host '      OK  ' -ForegroundColor Green -NoNewline
+    Write-Host '    ✓ ' -ForegroundColor Green -NoNewline
     Write-Host $Text -ForegroundColor Gray
 }
 function Write-Warn([string]$Text) {
-    Write-Host '      !   ' -ForegroundColor Yellow -NoNewline
+    Write-Host '    ⚠ ' -ForegroundColor Yellow -NoNewline
     Write-Host $Text -ForegroundColor Yellow
+}
+function Write-Kotak([string[]]$Baris, [string]$Warna = 'Cyan') {
+    $lebar = 58
+    Write-Host ("  ╔" + ('═' * $lebar) + '╗') -ForegroundColor $Warna
+    foreach ($b in $Baris) {
+        Write-Host ("  ║ " + $b.PadRight($lebar - 1) + '║') -ForegroundColor $Warna
+    }
+    Write-Host ("  ╚" + ('═' * $lebar) + '╝') -ForegroundColor $Warna
+}
+function Ukur-Kekuatan([string]$Sandi) {
+    $skor = 0
+    if ($Sandi.Length -ge 6) { $skor++ }
+    if ($Sandi.Length -ge 8) { $skor++ }
+    if ($Sandi -cmatch '[a-z]' -and $Sandi -cmatch '[A-Z]') { $skor++ }
+    if ($Sandi -match '[0-9]') { $skor++ }
+    if ($Sandi -match '[^A-Za-z0-9]') { $skor++ }
+    return $skor
 }
 
 # --- Minta hak administrator bila belum ---
@@ -46,22 +71,63 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 
 Clear-Host
 Write-Host ''
-Write-Host '  +--------------------------------------------------------+' -ForegroundColor Cyan
-Write-Host '  |                                                        |' -ForegroundColor Cyan
-Write-Host '  |    m r o b i s   S t u d i o                           |' -ForegroundColor Cyan
-Write-Host '  |    V e i l   D e f e n d e r                           |' -ForegroundColor White
-Write-Host '  |                                                        |' -ForegroundColor Cyan
-Write-Host '  |    Pasang server mirror layar sebagai layanan Windows  |' -ForegroundColor Gray
-Write-Host '  |    Tanpa tray. Port 5910 hanya jaringan lokal dan      |' -ForegroundColor Gray
-Write-Host '  |    Tailscale. Mirror saja, tanpa kontrol dari tablet.  |' -ForegroundColor Gray
-Write-Host '  +--------------------------------------------------------+' -ForegroundColor Cyan
+Write-Kotak @(
+    '',
+    '   m r o b i s   S t u d i o',
+    '   V E I L   D E F E N D E R',
+    '',
+    '   Server mirror layar Windows untuk siobi miror.',
+    '   Tanpa tray · Port 5910 · Jaringan lokal & Tailscale',
+    '   Mirror saja, tanpa kontrol dari tablet.',
+    ''
+)
+Write-Host ''
+Write-Host '  Menu utama' -ForegroundColor White
+Write-Host '    [1] Pasang / perbarui Veil Defender' -ForegroundColor Cyan
+Write-Host '    [2] Lihat status service' -ForegroundColor Cyan
+Write-Host '    [3] Lepas Veil Defender' -ForegroundColor Cyan
+Write-Host '    [4] Keluar' -ForegroundColor Cyan
+Write-Host ''
+$pilihan = Read-Host '  Pilih menu (1-4)'
+switch ($pilihan) {
+    '2' {
+        $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+        if ($svc) {
+            Write-Ok "Service $ServiceName : $($svc.Status), mulai $($svc.StartType)"
+        } else {
+            Write-Warn "Service $ServiceName belum terpasang."
+        }
+        $dengar = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+        if ($dengar) { Write-Ok "Port $Port mendengarkan." } else { Write-Warn "Port $Port belum mendengarkan." }
+        Read-Host '  Tekan Enter untuk menutup'
+        exit
+    }
+    '3' {
+        $lepas = Join-Path $ScriptDir 'lepas-veil-defender.ps1'
+        if (Test-Path $lepas) {
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $lepas
+        } else {
+            Write-Warn 'Berkas lepas-veil-defender.ps1 tidak ditemukan di folder ini.'
+            Read-Host '  Tekan Enter untuk menutup'
+        }
+        exit
+    }
+    '4' { exit }
+    default {
+        if ($pilihan -ne '1' -and $pilihan -ne '') {
+            Write-Warn 'Pilihan tidak dikenal, lanjut memasang.'
+        }
+    }
+}
 
 if (-not (Test-Path $SourceExe)) {
     throw "VeilDefender.exe tidak ditemukan di folder skrip ini: $ScriptDir"
 }
 
 # --- Kata sandi dulu, sebelum menyentuh service lama ---
-Write-Step '1/6' 'Buat kata sandi Veil Defender'
+Write-Step '1/6' 'Buat kata sandi pengaman Veil Defender'
+Write-Host '      Kata sandi ini hanya untuk Bos sendiri, dipakai siobi miror' -ForegroundColor Gray
+Write-Host '      saat menyambung. Tersimpan terenkripsi, tidak terlihat siapa pun.' -ForegroundColor Gray
 $password = $null
 while ($true) {
     $secure1 = Read-Host 'Buat kata sandi (6-8 karakter)' -AsSecureString
@@ -71,12 +137,20 @@ while ($true) {
     $pass2 = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
         [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure2))
     if ($pass1 -ne $pass2) {
-        Write-Host 'Kata sandi tidak sama, coba lagi.' -ForegroundColor Yellow
+        Write-Warn 'Kata sandi tidak sama, coba lagi.'
         continue
     }
     if ($pass1.Length -lt 6 -or $pass1.Length -gt 8) {
-        Write-Host 'Kata sandi harus 6-8 karakter (batas autentikasi VNC).' -ForegroundColor Yellow
+        Write-Warn 'Kata sandi harus 6-8 karakter (batas autentikasi VNC).'
         continue
+    }
+    $skor = Ukur-Kekuatan $pass1
+    $label = @('sangat lemah', 'lemah', 'cukup', 'kuat', 'sangat kuat', 'sangat kuat')[$skor]
+    $meter = ('█' * $skor) + ('░' * (5 - $skor))
+    Write-Host "      Kekuatan kata sandi: [$meter] $label" -ForegroundColor Cyan
+    if ($skor -lt 3) {
+        $lanjut = Read-Host '      Kata sandi lemah. Tetap pakai? (y/n)'
+        if ($lanjut -ne 'y') { continue }
     }
     $password = $pass1
     break
@@ -188,32 +262,34 @@ while ((Get-Date) -lt $deadline) {
 }
 
 Write-Host ''
-Write-Host '  +--------------------------------------------------------+' -ForegroundColor Cyan
+Write-Bilah 6 6
 if ($listening) {
-    Write-Host '  |  SELESAI                                               |' -ForegroundColor Green
-    Write-Host '  |  Veil Defender berjalan dan port 5910 mendengarkan.    |' -ForegroundColor White
+    Write-Kotak @(
+        '',
+        '   ✓ SELESAI',
+        '   Veil Defender berjalan, port 5910 mendengarkan.',
+        ''
+    ) 'Green'
 } else {
-    Write-Host '  |  TERPASANG, PORT BELUM MENDENGARKAN                    |' -ForegroundColor Yellow
-    if (-not (Get-Process -Name 'explorer' -ErrorAction SilentlyContinue)) {
-        Write-Host '  |  Belum ada pengguna yang login ke desktop Windows.     |' -ForegroundColor White
-        Write-Host '  |  Login dulu; worker akan jalan sendiri sesudah itu.    |' -ForegroundColor White
-    } else {
-        Write-Host '  |  Periksa log untuk penyebabnya:                        |' -ForegroundColor White
-        Write-Host "  |  $LogFile" -ForegroundColor White
-    }
+    Write-Kotak @(
+        '',
+        '   ⚠ TERPASANG, PORT BELUM MENDENGARKAN',
+        '   Periksa log untuk penyebabnya:',
+        "   $LogFile",
+        ''
+    ) 'Yellow'
 }
-Write-Host '  +--------------------------------------------------------+' -ForegroundColor Cyan
 Write-Host ''
-Write-Host '  Tambahkan host ini di aplikasi siobi miror pada tablet:' -ForegroundColor White
+Write-Host '  Sambungkan siobi miror di HP/tablet ke:' -ForegroundColor White
 $addresses = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
     Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' }
 foreach ($address in $addresses) {
     $kind = if ($address.IPAddress -like '100.*') { 'Tailscale' } else { 'jaringan lokal' }
-    Write-Host "    Alamat: $($address.IPAddress)   Port: $Port   ($kind)" -ForegroundColor Cyan
+    Write-Host "    ◆ $($address.IPAddress)  ·  Port $Port  ·  $kind" -ForegroundColor Cyan
 }
-Write-Host '    Kata sandi: yang baru Anda buat di atas.' -ForegroundColor Gray
-Write-Host '    Jangan membuka/meneruskan port 5910 ke internet publik.' -ForegroundColor Gray
+Write-Host '    ◆ Kata sandi: yang barusan Bos buat sendiri.' -ForegroundColor Gray
+Write-Host '    ⚠ Jangan meneruskan port 5910 ke internet publik.' -ForegroundColor Yellow
 Write-Host ''
-Write-Host '  mrobis Studio - since 2023' -ForegroundColor DarkGray
+Write-Host '  mrobis Studio · Veil Defender' -ForegroundColor DarkGray
 Write-Host ''
 Read-Host '  Tekan Enter untuk menutup'
