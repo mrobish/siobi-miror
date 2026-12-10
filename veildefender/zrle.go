@@ -65,7 +65,14 @@ func (e *zrleEncoder) writeCpixel(p uint32) error {
 func (e *zrleEncoder) writeTile(f *frame, tx, ty, tw, th int) error {
 	// Kumpulkan warna unik sampai batas palet; sekalian hitung run.
 	palette := make([]uint32, 0, 17)
-	index := make(map[uint32]uint8, 17)
+	indexOf := func(p uint32) int {
+		for i, c := range palette {
+			if c == p {
+				return i
+			}
+		}
+		return -1
+	}
 	runs := 0
 	var prev uint32
 	first := true
@@ -77,11 +84,8 @@ func (e *zrleEncoder) writeTile(f *frame, tx, ty, tw, th int) error {
 				prev = p
 				first = false
 			}
-			if len(palette) <= 16 {
-				if _, ok := index[p]; !ok {
-					index[p] = uint8(len(palette))
-					palette = append(palette, p)
-				}
+			if len(palette) <= 16 && indexOf(p) < 0 {
+				palette = append(palette, p)
 			}
 		}
 	}
@@ -120,7 +124,7 @@ func (e *zrleEncoder) writeTile(f *frame, tx, ty, tw, th int) error {
 						break
 					}
 					shift := uint(8 - bits*(i+1))
-					b |= index[pixelAt(f, xx, y)] << shift
+					b |= byte(indexOf(pixelAt(f, xx, y))) << shift
 				}
 				if _, err := e.zw.Write([]byte{b}); err != nil {
 					return err

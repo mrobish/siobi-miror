@@ -136,6 +136,7 @@ func (s *server) handle(conn net.Conn) error {
 
 	var previous *frame
 	useZRLE := false
+	useCopyRect := false
 	zrle := newZrleEncoder()
 	for {
 		msgType := make([]byte, 1)
@@ -158,9 +159,13 @@ func (s *server) handle(conn net.Conn) error {
 				return err
 			}
 			useZRLE = false
+			useCopyRect = false
 			for i := 0; i < count; i++ {
-				if int32(binary.BigEndian.Uint32(encodings[i*4:])) == 16 {
+				switch int32(binary.BigEndian.Uint32(encodings[i*4:])) {
+				case 16:
 					useZRLE = true
+				case 1:
+					useCopyRect = true
 				}
 			}
 		case 3: // FramebufferUpdateRequest
@@ -173,7 +178,7 @@ func (s *server) handle(conn net.Conn) error {
 			if err != nil {
 				return err
 			}
-			if err := writeUpdate(conn, previous, current, incremental, useZRLE, zrle); err != nil {
+			if err := writeUpdate(conn, previous, current, incremental, useZRLE, useCopyRect, zrle); err != nil {
 				return err
 			}
 			previous = current
@@ -238,13 +243,44 @@ func writeServerInit(w io.Writer, width, height int, name string) error {
 
 type rect struct{ x, y, w, h int }
 
-func writeUpdate(w io.Writer, previous, current *frame, incremental, useZRLE bool, zrle *zrleEncoder) error {
+func writeUpdate(w io.Writer, previous, current *frame, incremental, useZRLE, useCopyRect bool, zrle *zrleEncoder) error {
+	// Deteksi scroll: kirim CopyRect untuk bagian yang hanya bergeser,
+	// lalu rectangle berubah dihitung terhadap hasil geseran itu.
+	var copyDst *rect
+	var copySrcX, copySrcY int
+	if incremental && useCopyRect && previous != nil {
+		if dy := detectScroll(previous, current); dy != 0 {
+			dst, sx, sy := copyRectFor(current, dy)
+			copyDst, copySrcX, copySrcY = &dst, sx, sy
+			previous = shiftedFrame(previous, dy)
+		}
+	}
 	rects := changedRects(previous, current, incremental)
+	total := len(rects)
+	if copyDst != nil {
+		total++
+	}
 	if _, err := w.Write([]byte{0, 0}); err != nil {
 		return err
 	}
-	if err := binary.Write(w, binary.BigEndian, uint16(len(rects))); err != nil {
+	if err := binary.Write(w, binary.BigEndian, uint16(total)); err != nil {
 		return err
+	}
+	if copyDst != nil {
+		for _, v := range []uint16{uint16(copyDst.x), uint16(copyDst.y), uint16(copyDst.w), uint16(copyDst.h)} {
+			if err := binary.Write(w, binary.BigEndian, v); err != nil {
+				return err
+			}
+		}
+		if err := binary.Write(w, binary.BigEndian, int32(1)); err != nil { // CopyRect
+			return err
+		}
+		if err := binary.Write(w, binary.BigEndian, uint16(copySrcX)); err != nil {
+			return err
+		}
+		if err := binary.Write(w, binary.BigEndian, uint16(copySrcY)); err != nil {
+			return err
+		}
 	}
 	for _, rc := range rects {
 		for _, v := range []uint16{uint16(rc.x), uint16(rc.y), uint16(rc.w), uint16(rc.h)} {

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -69,33 +70,50 @@ func stretchFrame(src *frame, targetW int) *frame {
 	}
 	dst := &frame{width: targetW, height: src.height, pixels: make([]byte, targetW*src.height*4)}
 	scale := float64(src.width) / float64(targetW)
-	for y := 0; y < src.height; y++ {
-		srcRow := src.pixels[y*src.width*4:]
-		dstRow := dst.pixels[y*targetW*4:]
-		for x := 0; x < targetW; x++ {
-			// Posisi sumber di tengah piksel tujuan.
-			pos := (float64(x)+0.5)*scale - 0.5
-			x0 := int(pos)
-			frac := pos - float64(x0)
-			if pos < 0 {
-				x0 = 0
-				frac = 0
-			}
-			if x0 >= src.width-1 {
-				x0 = src.width - 1
-				frac = 0
-			}
-			x1 := x0 + 1
-			if x1 >= src.width {
-				x1 = src.width - 1
-			}
-			for c := 0; c < 4; c++ {
-				a := float64(srcRow[x0*4+c])
-				b := float64(srcRow[x1*4+c])
-				dstRow[x*4+c] = byte(a + (b-a)*frac + 0.5)
-			}
-		}
+	workers := runtime.NumCPU()
+	if workers > 8 {
+		workers = 8
 	}
+	if src.height < 256 {
+		workers = 1
+	}
+	var wg sync.WaitGroup
+	band := (src.height + workers - 1) / workers
+	for start := 0; start < src.height; start += band {
+		end := min(start+band, src.height)
+		wg.Add(1)
+		go func(start, end int) {
+			defer wg.Done()
+			for y := start; y < end; y++ {
+				srcRow := src.pixels[y*src.width*4:]
+				dstRow := dst.pixels[y*targetW*4:]
+				for x := 0; x < targetW; x++ {
+					// Posisi sumber di tengah piksel tujuan.
+					pos := (float64(x)+0.5)*scale - 0.5
+					x0 := int(pos)
+					frac := pos - float64(x0)
+					if pos < 0 {
+						x0 = 0
+						frac = 0
+					}
+					if x0 >= src.width-1 {
+						x0 = src.width - 1
+						frac = 0
+					}
+					x1 := x0 + 1
+					if x1 >= src.width {
+						x1 = src.width - 1
+					}
+					for c := 0; c < 4; c++ {
+						a := float64(srcRow[x0*4+c])
+						b := float64(srcRow[x1*4+c])
+						dstRow[x*4+c] = byte(a + (b-a)*frac + 0.5)
+					}
+				}
+			}
+		}(start, end)
+	}
+	wg.Wait()
 	return dst
 }
 
