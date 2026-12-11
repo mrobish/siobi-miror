@@ -90,6 +90,9 @@ type inputInjector struct {
 	pendX    int
 	pendY    int
 	hasPend  bool
+	lastX    int
+	lastY    int
+	hasLast  bool
 	timer    *time.Timer
 }
 
@@ -130,6 +133,13 @@ func (in *inputInjector) pointer(mask byte, px, py int) {
 	acts := diffButtons(in.prevMask, mask)
 	in.prevMask = mask
 	if len(acts) == 0 {
+		// Posisi sama persis: jangan injeksi ulang. SendInput absolut
+		// ke titik yang sama membuat Windows menggambar ulang kursor
+		// terus-menerus (berkedip) padahal mouse tidak bergerak.
+		if in.hasLast && dx == in.lastX && dy == in.lastY {
+			return
+		}
+		in.lastX, in.lastY, in.hasLast = dx, dy, true
 		// Gerakan murni: gabung bila terlalu rapat.
 		if time.Since(in.lastMove) < 8*time.Millisecond {
 			in.pendX, in.pendY, in.hasPend = dx, dy, true
@@ -150,6 +160,7 @@ func (in *inputInjector) pointer(mask byte, px, py int) {
 	}
 	in.hasPend = false
 	in.lastMove = time.Now()
+	in.lastX, in.lastY, in.hasLast = dx, dy, true
 	inputs := []winInput{in.mouseEvent(mouseMove, dx, dy, 0)}
 	for _, a := range acts {
 		switch a.kind {
