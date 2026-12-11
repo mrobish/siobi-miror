@@ -15,6 +15,8 @@ const (
 	envPasswordVM = "VEILMASTER_PASSWORD"
 )
 
+var captureMode = "auto"
+
 type runMode int
 
 const (
@@ -33,6 +35,7 @@ type options struct {
 	maxHeight   int
 	h264Bitrate int
 	control     bool
+	capture     string
 }
 
 // parseArgs membaca argumen baris perintah VeilDefender.exe.
@@ -42,7 +45,7 @@ type options struct {
 // --set-password, atau --help. Alamat dengar bisa diganti dengan
 // --addr host:port atau --addr=host:port (mode konsol dan worker).
 func parseArgs(args []string) (options, error) {
-	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}, maxHeight: 864, h264Bitrate: 8_000_000}
+	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}, maxHeight: 864, h264Bitrate: 8_000_000, capture: "auto"}
 	modeSet := false
 	setMode := func(m runMode, flag string) error {
 		if modeSet && opts.mode != m {
@@ -84,6 +87,12 @@ func parseArgs(args []string) (options, error) {
 			opts.h264Bitrate = n
 		case arg == "--control":
 			opts.control = true
+		case strings.HasPrefix(arg, "--capture="):
+			v := strings.TrimPrefix(arg, "--capture=")
+			if v != "auto" && v != "dxgi" && v != "gdi" {
+				return opts, fmt.Errorf("--capture harus auto, dxgi, atau gdi: %q", arg)
+			}
+			opts.capture = v
 		case arg == "--help" || arg == "-h" || arg == "help":
 			if err := setMode(modeHelp, arg); err != nil {
 				return opts, err

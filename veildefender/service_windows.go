@@ -140,11 +140,13 @@ func checkSessionWorker() error { return nil }
 var serviceAspect aspectRatio
 var serviceMaxHeight int
 var serviceControl bool
+var serviceCapture string
 
 func runService(aspect aspectRatio, maxHeight int, control bool) error {
 	serviceAspect = aspect
 	serviceMaxHeight = maxHeight
 	serviceControl = control
+	serviceCapture = captureMode
 	svcState.stopChan = make(chan struct{})
 	name, err := syscall.UTF16PtrFromString(serviceName)
 	if err != nil {
@@ -397,6 +399,9 @@ func startSessionWorker(session uint32, aspect aspectRatio, maxHeight int, contr
 	workerArgs := fmt.Sprintf("%q --session-worker --aspect=%s --max-height=%d", exe, aspect, maxHeight)
 	if control {
 		workerArgs += " --control"
+	}
+	if serviceCapture != "" && serviceCapture != "auto" {
+		workerArgs += " --capture=" + serviceCapture
 	}
 	cmdLine, err := syscall.UTF16FromString(workerArgs)
 	if err != nil {

@@ -60,8 +60,12 @@ type bitmapInfoHeader struct {
 
 // captureScreen mencoba DXGI dulu, kembali ke GDI bila tidak tersedia.
 func captureScreen() (*captured, error) {
-	if cap, err := captureDXGI(); err == nil {
-		return cap, nil
+	if captureMode != "gdi" {
+		if cap, err := captureDXGI(); err == nil {
+			return cap, nil
+		} else if captureMode == "dxgi" {
+			return nil, err
+		}
 	}
 	f, err := captureGDI()
 	if err != nil {
@@ -106,8 +110,10 @@ func captureGDI() (*frame, error) {
 	defer procSelectObject.Call(memDC, old)
 
 	const srcCopy = 0x00CC0020
-	const captureBlt = 0x40000000
-	ok, _, err := procBitBlt.Call(memDC, 0, 0, uintptr(width), uintptr(height), screenDC, uintptr(int32(originX)), uintptr(int32(originY)), srcCopy|captureBlt)
+	// Tanpa CAPTUREBLT: flag itu membuat kursor fisik Windows
+	// berkedip setiap tangkapan. Jendela berlapis (layered) yang
+	// hilang karenanya adalah pertukaran yang lebih baik.
+	ok, _, err := procBitBlt.Call(memDC, 0, 0, uintptr(width), uintptr(height), screenDC, uintptr(int32(originX)), uintptr(int32(originY)), srcCopy)
 	if ok == 0 {
 		return nil, fmt.Errorf("BitBlt gagal: %v", err)
 	}

@@ -15,6 +15,7 @@ import (
 func main() {
 	log.SetFlags(log.LstdFlags)
 	opts, err := parseArgs(os.Args[1:])
+	captureMode = opts.capture
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n\n%s", appName, err, usageText)
 		os.Exit(2)

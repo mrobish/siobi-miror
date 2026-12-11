@@ -132,6 +132,12 @@ func (in *inputInjector) pointer(mask byte, px, py int) {
 	dx, dy := mapPointer(px, py, in.sentW, in.sentH, virtualBounds())
 	acts := diffButtons(in.prevMask, mask)
 	in.prevMask = mask
+	if len(acts) == 0 && mask == 0 {
+		// Gerakan hover tanpa tombol: abaikan. Klien sentuh mengirim
+		// posisi berulang; menginjeksinya membuat kursor Windows
+		// berkedip. Kursor cukup bergerak saat disentuh/diseret.
+		return
+	}
 	if len(acts) == 0 {
 		// Posisi sama persis: jangan injeksi ulang. SendInput absolut
 		// ke titik yang sama membuat Windows menggambar ulang kursor
