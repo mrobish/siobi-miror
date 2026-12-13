@@ -1,26 +1,31 @@
 package id.mrobis.siobi.miror.ui.screens
 
+import android.app.Activity
+import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,64 +43,62 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mouse
-import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material.icons.rounded.HighQuality
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -113,32 +116,34 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import id.mrobis.siobi.miror.data.HostProfile
 import id.mrobis.siobi.miror.rfb.CoordinateMapper
 import id.mrobis.siobi.miror.rfb.RfbConnectionState
 import id.mrobis.siobi.miror.rfb.ScrollDirection
 import id.mrobis.siobi.miror.rfb.ScrollWheelMapper
 import id.mrobis.siobi.miror.rfb.TwoFingerGesture
-import id.mrobis.siobi.miror.rfb.ViewportFitMode
 import id.mrobis.siobi.miror.rfb.TwoFingerGestureClassifier
 import id.mrobis.siobi.miror.rfb.TwoFingerGestureConfig
 import id.mrobis.siobi.miror.rfb.TwoFingerReleaseAction
+import id.mrobis.siobi.miror.rfb.ViewportFitMode
 import id.mrobis.siobi.miror.rfb.X11KeySyms
 import id.mrobis.siobi.miror.ui.CursorRenderState
 import id.mrobis.siobi.miror.ui.FrameRenderState
@@ -191,7 +196,12 @@ fun MirrorScreen(
     statsFps: Int = 0,
     onOpenFiles: () -> Unit = {}
 ) {
-    var showTopBar by remember { mutableStateOf(true) }
+    // Kontrol (bilah atas + dock bawah) tampil sebentar lalu sembunyi sendiri
+    // agar layar cermin lega; ketuk gagang ramping di atas untuk memunculkan lagi.
+    var controlsVisible by remember { mutableStateOf(true) }
+    var controlsTick by remember { mutableIntStateOf(0) }
+    var showMoreSheet by remember { mutableStateOf(false) }
+    var portraitHintDismissed by rememberSaveable { mutableStateOf(false) }
     var showSpecialKeys by remember { mutableStateOf(false) }
     var inputMode by remember { mutableStateOf(MirrorInputMode.TOUCH) }
     var panMode by remember { mutableStateOf(false) }
@@ -201,6 +211,7 @@ fun MirrorScreen(
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(connectionState) {
         if (connectionState is RfbConnectionState.Connected) {
+            controlsVisible = true
             if (connectedSinceMs == 0L) connectedSinceMs = System.currentTimeMillis()
             while (true) {
                 nowMs = System.currentTimeMillis()
@@ -221,6 +232,32 @@ fun MirrorScreen(
         ""
     }
     var fullscreen by remember { mutableStateOf(false) }
+
+    val isPortrait =
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    fun bumpControls() {
+        controlsVisible = true
+        controlsTick++
+    }
+
+    // Sembunyikan kontrol sesudah 4 detik tanpa sentuhan kontrol.
+    // Ditahan selama sheet/dialog/bilah tombol khusus/keyboard terbuka,
+    // dan selama belum terhubung (overlay status yang tampil).
+    val isConnected = connectionState is RfbConnectionState.Connected
+    LaunchedEffect(
+        controlsVisible, controlsTick, showMoreSheet, showSpecialKeys,
+        showDisconnectConfirm, showGestureHelp, imeVisible, isConnected
+    ) {
+        if (controlsVisible && isConnected &&
+            !showMoreSheet && !showSpecialKeys && !showDisconnectConfirm &&
+            !showGestureHelp && !imeVisible
+        ) {
+            delay(4_000)
+            controlsVisible = false
+        }
+    }
 
     // Dinamis penuh (bawaan aktif): desktop utuh ditarik memenuhi layar HP/tablet
     // tanpa hitam di sisi. Nonaktif = perbandingan asli (mungkin ada hitam di sisi).
@@ -928,157 +965,64 @@ fun MirrorScreen(
             }
         }
 
-        // Bilah Status & Kontrol Atas (termasuk pemilih mode Sentuh / Mouse / Gulir dan tombol ?)
-        if (showTopBar && !fullscreen) {
+        // Bilah atas ramping: nama host, status + durasi kecil, Putuskan.
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
             MirrorTopBar(
                 host = host,
                 connectionState = connectionState,
-                inputMode = inputMode,
                 scale = scale,
-                panMode = panMode,
-                showSpecialKeys = showSpecialKeys,
-                onBack = onExit,
-                onSelectMode = { selected ->
-                    inputMode = selected
-                    panMode = false
-                    gestureHint = "Mode ${selected.label}"
-                },
-                onOpenGestureHelp = { showGestureHelp = true },
-                onDisconnect = { showDisconnectConfirm = true },
-                onReconnect = onReconnect,
-                onTogglePanMode = { panMode = !panMode },
-                onResetZoom = {
-                    scale = 1.0f
-                    panX = 0f
-                    panY = 0f
-                    panMode = false
-                },
-                onOpenKeyboard = {
-                    focusRequester.requestFocus()
-                    keyboardController?.show()
-                },
-                onToggleSpecialKeys = { showSpecialKeys = !showSpecialKeys },
-                onHideTopBar = { showTopBar = false },
-                onFullscreen = { fullscreen = true },
-                fillScreen = fillScreen,
-                onToggleFillScreen = { toggleFillScreen() },
-                viewOnly = viewOnly,
-                onToggleViewOnly = onToggleViewOnly,
-                onSendClipboard = onSendClipboard,
-                onShortcut = onShortcut,
-                onScreenshot = onScreenshot,
-                qualityMode = qualityMode,
-                onCycleQuality = onCycleQuality,
-                isRecording = isRecording,
-                onToggleRecording = onToggleRecording,
-                statsFps = statsFps,
                 durationLabel = durationLabel,
-                onOpenFiles = onOpenFiles,
+                isRecording = isRecording,
+                onBack = onExit,
+                onDisconnect = { showDisconnectConfirm = true }
+            )
+        }
+
+        // Gagang ramping saat kontrol sembunyi: ketuk untuk memunculkan lagi.
+        // Area sentuh 120x48dp, visual hanya pil kecil semi-transparan.
+        if (!controlsVisible) {
+            Surface(
+                onClick = { bumpControls() },
+                color = Color.Transparent,
+                contentColor = Color.White,
+                shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-            )
-        } else {
-            FilledTonalIconButton(
-                onClick = {
-                    if (fullscreen) {
-                        fullscreen = false
-                        showTopBar = true
-                    } else {
-                        showTopBar = true
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(8.dp)
-                    .size(40.dp)
-                    .alpha(0.6f)
+                    .width(120.dp)
+                    .height(48.dp)
             ) {
-                Icon(
-                    imageVector = if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.ExpandMore,
-                    contentDescription = if (fullscreen) "Keluar fullscreen" else "Tampilkan bilah kontrol",
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(contentAlignment = Alignment.TopCenter) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .width(52.dp)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color.White.copy(alpha = 0.45f))
+                    )
+                }
             }
         }
 
-
-        // Menu melayang transparan ala AssistiveTouch: seret untuk pindah, ketuk untuk buka.
-        FloatingMirrorMenu(
-            actions = listOf(
-                FloatingAction("Layar Penuh", Icons.Rounded.Fullscreen, false) { fullscreen = true },
-                FloatingAction("Penuhi", Icons.Rounded.AspectRatio, fillScreen) { toggleFillScreen() },
-                FloatingAction("Keyboard", Icons.Rounded.Keyboard, false) {
-                    focusRequester.requestFocus()
-                    keyboardController?.show()
-                },
-                FloatingAction("Esc", Icons.Rounded.Keyboard, false, keepOpen = true) {
-                    onSpecialKey(X11KeySyms.ESCAPE)
-                },
-                FloatingAction("Tab", Icons.Rounded.Keyboard, false, keepOpen = true) {
-                    onSpecialKey(X11KeySyms.TAB)
-                },
-                FloatingAction("Ctrl", Icons.Rounded.Keyboard, ctrlActive, keepOpen = true) {
-                    onToggleCtrl()
-                },
-                FloatingAction("Alt", Icons.Rounded.Keyboard, altActive, keepOpen = true) {
-                    onToggleAlt()
-                },
-                FloatingAction("Enter", Icons.Rounded.Keyboard, false, keepOpen = true) {
-                    onSpecialKey(X11KeySyms.RETURN)
-                },
-                FloatingAction("Hapus", Icons.Rounded.Keyboard, false, keepOpen = true) {
-                    onSpecialKey(X11KeySyms.BACKSPACE)
-                },
-                FloatingAction("Kiri", Icons.Rounded.Keyboard, false, keepOpen = true) {
-                    onSpecialKey(X11KeySyms.LEFT)
-                },
-                FloatingAction("Atas", Icons.Rounded.Keyboard, false, keepOpen = true) {
-                    onSpecialKey(X11KeySyms.UP)
-                },
-                FloatingAction("Bawah", Icons.Rounded.Keyboard, false, keepOpen = true) {
-                    onSpecialKey(X11KeySyms.DOWN)
-                },
-                FloatingAction("Kanan", Icons.Rounded.Keyboard, false, keepOpen = true) {
-                    onSpecialKey(X11KeySyms.RIGHT)
-                },
-                FloatingAction("Lihat", Icons.Rounded.Visibility, viewOnly) { onToggleViewOnly() },
-                FloatingAction("Clipboard", Icons.Rounded.ContentPaste, false) { onSendClipboard() },
-                FloatingAction("Foto", Icons.Rounded.PhotoCamera, false) { onScreenshot() },
-                FloatingAction(
-                    if (isRecording) "Stop Rekam" else "Rekam",
-                    Icons.Rounded.FiberManualRecord,
-                    isRecording
-                ) { onToggleRecording() },
-                FloatingAction(
-                    when (qualityMode) {
-                        0 -> "Jernih"
-                        2 -> "Hemat"
-                        else -> "Seimbang"
-                    },
-                    Icons.Rounded.HighQuality,
-                    qualityMode != 1
-                ) { onCycleQuality() },
-                FloatingAction("Tombol", Icons.Rounded.Keyboard, showSpecialKeys) {
-                    showSpecialKeys = !showSpecialKeys
-                },
-                FloatingAction(
-                    if (showTopBar) "Sembunyi Bar" else "Tampil Bar",
-                    Icons.Rounded.ExpandLess,
-                    false
-                ) { showTopBar = !showTopBar },
-                FloatingAction("Putus", Icons.Rounded.LinkOff, false) { showDisconnectConfirm = true }
-            )
-        )
-
-        // Area bawah: petunjuk singkat pertama masuk + bilah tombol khusus
+        // Area bawah: petunjuk pertama masuk, petunjuk potret,
+        // bilah tombol khusus, lalu dock melayang tengah bawah.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (showFirstTimeHint && connectionState is RfbConnectionState.Connected) {
                 FirstTimeMirrorHintBanner(
@@ -1087,9 +1031,23 @@ fun MirrorScreen(
                         showGestureHelp = true
                     },
                     onDismiss = onDismissFirstTimeHint,
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .widthIn(max = 520.dp)
+                    modifier = Modifier.widthIn(max = 520.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = controlsVisible && isPortrait && !portraitHintDismissed &&
+                    connectionState is RfbConnectionState.Connected,
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+            ) {
+                PortraitHintChip(
+                    fillScreen = fillScreen,
+                    onToggleFillScreen = {
+                        bumpControls()
+                        toggleFillScreen()
+                    },
+                    onDismiss = { portraitHintDismissed = true }
                 )
             }
 
@@ -1104,13 +1062,87 @@ fun MirrorScreen(
                         focusRequester.requestFocus()
                         keyboardController?.show()
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .padding(bottom = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                MirrorDock(
+                    inputMode = inputMode,
+                    panMode = panMode,
+                    viewOnly = viewOnly,
+                    isRecording = isRecording,
+                    filesEnabled = connectionState is RfbConnectionState.Connected,
+                    onSelectMode = { selected ->
+                        bumpControls()
+                        inputMode = selected
+                        panMode = false
+                        gestureHint = "Mode ${selected.label}"
+                    },
+                    onToggleViewOnly = {
+                        bumpControls()
+                        gestureHint = if (viewOnly) {
+                            "Mode Kontrol aktif"
+                        } else {
+                            "Mode Lihat: kontrol dimatikan"
+                        }
+                        onToggleViewOnly()
+                    },
+                    onOpenKeyboard = {
+                        bumpControls()
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    },
+                    onOpenFiles = {
+                        bumpControls()
+                        onOpenFiles()
+                    },
+                    onOpenMore = { showMoreSheet = true }
                 )
             }
         }
+    }
+
+    if (showMoreSheet) {
+        MirrorMoreSheet(
+            viewOnly = viewOnly,
+            fillScreen = fillScreen,
+            fullscreen = fullscreen,
+            qualityMode = qualityMode,
+            isRecording = isRecording,
+            showSpecialKeys = showSpecialKeys,
+            statsFps = statsFps,
+            scale = scale,
+            panMode = panMode,
+            ctrlActive = ctrlActive,
+            altActive = altActive,
+            onDismiss = { showMoreSheet = false },
+            onToggleFillScreen = { toggleFillScreen() },
+            onToggleFullscreen = { fullscreen = !fullscreen },
+            onCycleQuality = onCycleQuality,
+            onTogglePanMode = { panMode = !panMode },
+            onResetZoom = {
+                scale = 1.0f
+                panX = 0f
+                panY = 0f
+                panMode = false
+            },
+            onToggleCtrl = onToggleCtrl,
+            onToggleAlt = onToggleAlt,
+            onSpecialKey = onSpecialKey,
+            onToggleSpecialKeys = { showSpecialKeys = !showSpecialKeys },
+            onToggleViewOnly = onToggleViewOnly,
+            onSendClipboard = onSendClipboard,
+            onShortcut = onShortcut,
+            onScreenshot = onScreenshot,
+            onToggleRecording = onToggleRecording,
+            onReconnect = onReconnect,
+            onOpenGestureHelp = { showGestureHelp = true }
+        )
     }
 
     if (showDisconnectConfirm) {
@@ -1205,7 +1237,7 @@ private fun FirstTimeMirrorHintBanner(
                 color = Color(0xFF83C9D7)
             )
             Text(
-                text = "Cubit 2 jari untuk zoom, geser 2 jari sejajar untuk scroll, ketuk 2 jari untuk klik kanan. Pilih mode Sentuh, Mouse, atau Gulir di bilah atas, atau ketuk ? untuk panduan.",
+                text = "Cubit 2 jari untuk zoom, geser 2 jari sejajar untuk scroll, ketuk 2 jari untuk klik kanan. Pilih mode Sentuh, Mouse, atau Gulir di dock bawah, atau buka Lainnya untuk panduan.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFFE1E8EA)
             )
@@ -1254,8 +1286,8 @@ private fun MirrorGestureHelpDialog(
                         "Ketuk 2 jari cepat: klik kanan (di titik tengah jari pada mode Sentuh/Gulir, atau di posisi kursor pada mode Mouse).",
                         "Geser 2 jari sejajar atas/bawah: scroll vertikal.",
                         "Geser 2 jari sejajar kiri/kanan: scroll horizontal.",
-                        "Saat sedang zoom, tombol Geser di bilah atas juga bisa dipakai untuk menggeser tampilan dengan 1 atau 2 jari.",
-                        "Tombol Penuhi (aktif secara bawaan): desktop utuh ditarik dinamis memenuhi layar HP/tablet tanpa hitam di sisi. Matikan untuk perbandingan asli."
+                        "Saat sedang zoom, tombol Geser di menu Lainnya (Tampilan) juga bisa dipakai untuk menggeser tampilan dengan 1 atau 2 jari.",
+                        "Tombol Penuhi di menu Lainnya (Tampilan, aktif secara bawaan): desktop utuh ditarik dinamis memenuhi layar HP/tablet tanpa hitam di sisi. Matikan untuk perbandingan asli."
                     )
                 )
 
@@ -1314,7 +1346,7 @@ private fun MirrorGestureHelpDialog(
                 }
 
                 Text(
-                    text = "Tip: Gunakan tombol Keyboard atau bilah tombol bawah (Esc, Tab, Ctrl, Alt, panah, Enter, Backspace) untuk mengetik dan pintasan.",
+                    text = "Tip: Gunakan tombol Keyboard di dock bawah, atau tombol khusus (Esc, Tab, Ctrl, Alt, panah, Enter, Hapus) di menu Lainnya (Masukan) untuk mengetik dan pintasan. Kontrol sembunyi sendiri sesudah beberapa detik; ketuk pil kecil di atas layar untuk memunculkannya lagi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1365,133 +1397,159 @@ private fun GestureModeHelpSection(
     }
 }
 
+/**
+ * Bilah atas ramping semi-transparan: kembali, nama host,
+ * status + durasi kecil, indikator rekam, dan Putuskan.
+ * Mode dan aksi lain pindah ke dock bawah dan sheet Lainnya.
+ */
 @Composable
 private fun MirrorTopBar(
     host: HostProfile?,
     connectionState: RfbConnectionState,
-    inputMode: MirrorInputMode,
     scale: Float,
-    panMode: Boolean,
-    showSpecialKeys: Boolean,
+    durationLabel: String,
+    isRecording: Boolean,
     onBack: () -> Unit,
-    onSelectMode: (MirrorInputMode) -> Unit,
-    onOpenGestureHelp: () -> Unit,
     onDisconnect: () -> Unit,
-    onReconnect: () -> Unit,
-    onTogglePanMode: () -> Unit,
-    onResetZoom: () -> Unit,
-    onOpenKeyboard: () -> Unit,
-    onToggleSpecialKeys: () -> Unit,
-    onHideTopBar: () -> Unit,
-    onFullscreen: () -> Unit,
-    fillScreen: Boolean = true,
-    onToggleFillScreen: () -> Unit = {},
-    viewOnly: Boolean = false,
-    onToggleViewOnly: () -> Unit = {},
-    onSendClipboard: () -> Unit = {},
-    onShortcut: (List<Int>) -> Unit = {},
-    onScreenshot: () -> Unit = {},
-    qualityMode: Int = 1,
-    onCycleQuality: () -> Unit = {},
-    isRecording: Boolean = false,
-    onToggleRecording: () -> Unit = {},
-    statsFps: Int = 0,
-    durationLabel: String = "",
-    onOpenFiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var showMore by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        shadowElevation = 12.dp,
-        color = Color(0xE6121E24),
-        contentColor = Color.White
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 10.dp,
+        color = Color(0xD9121E24),
+        contentColor = Color.White,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Baris 1: Kembali + Info host/status + Bantuan (?) + Sembunyikan
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(48.dp)
             ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Kembali ke daftar host",
-                        tint = Color.White
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Kembali ke daftar host",
+                    tint = Color.White,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = host?.name ?: "Layar Mirror",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                StatusBadgeRow(
+                    connectionState = connectionState,
+                    scale = scale,
+                    durationLabel = durationLabel
+                )
+            }
+
+            if (isRecording) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .background(Color(0xFFEF5350), CircleShape)
+                    )
                     Text(
-                        text = host?.name ?: "Layar Mirror",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        text = "Rekam",
+                        style = MaterialTheme.typography.labelMedium,
                         color = Color.White,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    StatusBadgeRow(connectionState = connectionState, scale = scale)
-                    if (durationLabel.isNotEmpty()) {
-                        Text(
-                            text = durationLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFBFE3EA)
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onOpenGestureHelp,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                        contentDescription = "Bantuan gestur",
-                        tint = Color.White
-                    )
-                }
-
-                IconButton(
-                    onClick = onHideTopBar,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ExpandLess,
-                        contentDescription = "Sembunyikan bilah atas",
-                        tint = Color.White
+                        softWrap = false
                     )
                 }
             }
 
-            // Baris 2: Pemilih mode (Sentuh / Mouse / Gulir) + aksi cepat scrollable horizontal
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            if (connectionState is RfbConnectionState.Connected ||
+                connectionState is RfbConnectionState.Connecting
             ) {
-                // Pemilih Mode Gestur: Sentuh | Mouse | Gulir
                 Surface(
-                    color = Color(0x26FFFFFF),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, Color(0x33FFFFFF))
+                    onClick = onDisconnect,
+                    color = Color.White.copy(alpha = 0.10f),
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(2.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LinkOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "Putuskan",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Dock melayang kecil tengah bawah: segmented Sentuh/Mouse/Gulir +
+ * Kontrol, Keyboard, Berkas, Lainnya. Semua target sentuh >= 48dp.
+ * Layar sempit (potret): dua baris ringkas agar label tidak terpotong.
+ */
+@Composable
+private fun MirrorDock(
+    inputMode: MirrorInputMode,
+    panMode: Boolean,
+    viewOnly: Boolean,
+    isRecording: Boolean,
+    filesEnabled: Boolean,
+    onSelectMode: (MirrorInputMode) -> Unit,
+    onToggleViewOnly: () -> Unit,
+    onOpenKeyboard: () -> Unit,
+    onOpenFiles: () -> Unit,
+    onOpenMore: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(26.dp),
+        shadowElevation = 12.dp,
+        color = Color(0xE6121E24),
+        contentColor = Color.White,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+    ) {
+        BoxWithConstraints {
+            val segmented: @Composable () -> Unit = {
+                Surface(
+                    color = Color.White.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1499,24 +1557,38 @@ private fun MirrorTopBar(
                             val selected = mode == inputMode && !panMode
                             Surface(
                                 onClick = { onSelectMode(mode) },
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else Color.White,
-                                shape = RoundedCornerShape(8.dp)
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    Color.Transparent
+                                },
+                                contentColor = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    Color.White.copy(alpha = 0.85f)
+                                },
+                                shape = RoundedCornerShape(15.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
                                         imageVector = mode.icon,
                                         contentDescription = null,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
                                     Text(
                                         text = mode.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) {
+                                            FontWeight.SemiBold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -1525,264 +1597,243 @@ private fun MirrorTopBar(
                         }
                     }
                 }
-
-                if (scale > 1.01f) {
-                    CompactToolbarChip(
-                        label = "Geser",
-                        highlighted = panMode,
-                        onClick = onTogglePanMode,
-                        icon = Icons.Rounded.PanTool
+            }
+            val actions: @Composable () -> Unit = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DockAction(
+                        label = if (viewOnly) "Lihat" else "Kontrol",
+                        icon = if (viewOnly) {
+                            Icons.Rounded.Visibility
+                        } else {
+                            Icons.Rounded.PanTool
+                        },
+                        highlighted = viewOnly,
+                        onClick = onToggleViewOnly
                     )
-                    CompactToolbarChip(
-                        label = "100%",
+                    DockAction(
+                        label = "Keyboard",
+                        icon = Icons.Rounded.Keyboard,
                         highlighted = false,
-                        onClick = onResetZoom,
-                        icon = Icons.Rounded.ZoomOutMap
+                        onClick = onOpenKeyboard
                     )
-                }
-
-                CompactToolbarChip(
-                    label = if (viewOnly) "Lihat" else "Kontrol",
-                    highlighted = viewOnly,
-                    onClick = onToggleViewOnly,
-                    icon = if (viewOnly) Icons.Rounded.Visibility else Icons.Rounded.TouchApp
-                )
-
-                CompactToolbarChip(
-                    label = "Penuhi",
-                    highlighted = fillScreen,
-                    onClick = onToggleFillScreen,
-                    icon = Icons.Rounded.AspectRatio
-                )
-
-                CompactToolbarChip(
-                    label = "Layar Penuh",
-                    highlighted = false,
-                    onClick = onFullscreen,
-                    icon = Icons.Rounded.Fullscreen
-                )
-
-                CompactToolbarChip(
-                    label = "Keyboard",
-                    highlighted = false,
-                    onClick = onOpenKeyboard,
-                    icon = Icons.Rounded.Keyboard
-                )
-
-                if (connectionState is RfbConnectionState.Connected) {
-                    CompactToolbarChip(
+                    DockAction(
                         label = "Berkas",
+                        icon = Icons.Rounded.Folder,
                         highlighted = false,
-                        onClick = onOpenFiles,
-                        icon = Icons.Rounded.Folder
+                        enabled = filesEnabled,
+                        onClick = onOpenFiles
                     )
-                }
-
-                CompactToolbarChip(
-                    label = "Lainnya",
-                    highlighted = viewOnly || isRecording,
-                    onClick = { showMore = true },
-                    icon = Icons.Rounded.MoreHoriz
-                )
-
-                if (connectionState is RfbConnectionState.Connected || connectionState is RfbConnectionState.Connecting) {
-                    CompactToolbarChip(
-                        label = "Putuskan",
-                        highlighted = false,
-                        onClick = onDisconnect,
-                        icon = Icons.Rounded.LinkOff
+                    DockAction(
+                        label = "Lainnya",
+                        icon = Icons.Rounded.MoreHoriz,
+                        highlighted = isRecording,
+                        onClick = onOpenMore
                     )
                 }
             }
-        }
-    }
 
-    if (showMore) {
-        MirrorMoreSheet(
-            viewOnly = viewOnly,
-            fillScreen = fillScreen,
-            onToggleFillScreen = onToggleFillScreen,
-            qualityMode = qualityMode,
-            isRecording = isRecording,
-            showSpecialKeys = showSpecialKeys,
-            statsFps = statsFps,
-            onDismiss = { showMore = false },
-            onToggleViewOnly = onToggleViewOnly,
-            onSendClipboard = onSendClipboard,
-            onShortcut = onShortcut,
-            onScreenshot = onScreenshot,
-            onCycleQuality = onCycleQuality,
-            onToggleRecording = onToggleRecording,
-            onToggleSpecialKeys = onToggleSpecialKeys,
-            onReconnect = onReconnect,
-            onOpenGestureHelp = onOpenGestureHelp
-        )
+            if (maxWidth < 600.dp) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    segmented()
+                    actions()
+                }
+            } else {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    segmented()
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(36.dp)
+                            .background(Color.White.copy(alpha = 0.16f))
+                    )
+                    actions()
+                }
+            }
+        }
     }
 }
 
-
-private data class FloatingAction(
-    val label: String,
-    val icon: ImageVector,
-    val highlighted: Boolean,
-    val keepOpen: Boolean = false,
-    val onClick: () -> Unit
-)
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FloatingMirrorMenu(actions: List<FloatingAction>) {
-    val density = LocalDensity.current
-    var expanded by remember { mutableStateOf(false) }
-    var offsetX by remember { mutableFloatStateOf(-1f) }
-    var offsetY by remember { mutableFloatStateOf(-1f) }
-    var dragging by remember { mutableStateOf(false) }
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val maxX = with(density) { maxWidth.toPx() }
-        val maxY = with(density) { maxHeight.toPx() }
-        val buttonSize = with(density) { 58.dp.toPx() }
-        if (offsetX < 0f) offsetX = maxX - buttonSize - with(density) { 14.dp.toPx() }
-        if (offsetY < 0f) offsetY = maxY * 0.55f
-
-        if (expanded) {
-            val panelWidth = with(density) { 340.dp.toPx() }
-            val panelX = (offsetX + buttonSize - panelWidth)
-                .coerceIn(8f, (maxX - panelWidth - 8f).coerceAtLeast(8f))
-            val panelY = (offsetY + buttonSize + 10f)
-                .coerceIn(8f, (maxY - with(density) { 480.dp.toPx() }).coerceAtLeast(8f))
-            Surface(
-                modifier = Modifier
-                    .offset { IntOffset(panelX.roundToInt(), panelY.roundToInt()) }
-                    .width(340.dp)
-                    .alpha(0.96f),
-                shape = RoundedCornerShape(24.dp),
-                shadowElevation = 16.dp,
-                color = Color(0xF0121E24),
-                contentColor = Color.White
-            ) {
-                FlowRow(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    maxItemsInEachRow = 4
-                ) {
-                    actions.forEach { action ->
-                        Surface(
-                            onClick = {
-                                action.onClick()
-                                if (!action.keepOpen) expanded = false
-                            },
-                            modifier = Modifier.width(74.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (action.highlighted) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color(0x2EFFFFFF)
-                            },
-                            contentColor = Color.White
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = action.icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(23.dp)
-                                )
-                                Text(
-                                    text = action.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Box(
+private fun DockAction(
+    label: String,
+    icon: ImageVector,
+    highlighted: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        color = if (highlighted) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+        } else {
+            Color.Transparent
+        },
+        contentColor = when {
+            !enabled -> Color.White.copy(alpha = 0.35f)
+            highlighted -> Color.White
+            else -> Color.White.copy(alpha = 0.88f)
+        },
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
             modifier = Modifier
-                .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
-                .size(58.dp)
-                .alpha(if (expanded || dragging) 0.98f else 0.62f)
-                .shadow(12.dp, CircleShape)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary,
-                            Color(0xFF14A3B8)
-                        )
-                    )
-                )
-                .pointerInput(Unit) {
-                    detectTapGestures {
-                        expanded = !expanded
-                    }
-                }
-                .pointerInput(maxX, maxY) {
-                    var totalDrag = 0f
-                    detectDragGestures(
-                        onDragStart = {
-                            dragging = true
-                            totalDrag = 0f
-                        },
-                        onDragEnd = {
-                            dragging = false
-                            if (totalDrag >= 24f) {
-                                // Menempel ke tepi terdekat.
-                                offsetX = if (offsetX + buttonSize / 2 < maxX / 2) {
-                                    with(density) { 10.dp.toPx() }
-                                } else {
-                                    maxX - buttonSize - with(density) { 10.dp.toPx() }
-                                }
-                            }
-                        },
-                        onDragCancel = { dragging = false }
-                    ) { change, dragAmount ->
-                        change.consume()
-                        totalDrag += kotlin.math.abs(dragAmount.x) + kotlin.math.abs(dragAmount.y)
-                        offsetX = (offsetX + dragAmount.x)
-                            .coerceIn(0f, (maxX - buttonSize).coerceAtLeast(0f))
-                        offsetY = (offsetY + dragAmount.y)
-                            .coerceIn(0f, (maxY - buttonSize).coerceAtLeast(0f))
-                    }
-                },
-            contentAlignment = Alignment.Center
+                .widthIn(min = 56.dp)
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = if (expanded) Icons.Rounded.Close else Icons.Rounded.Apps,
-                contentDescription = "Menu melayang",
-                tint = Color.White,
-                modifier = Modifier.size(27.dp)
+                imageVector = icon,
+                contentDescription = label,
+                modifier = Modifier.size(21.dp),
+                tint = if (highlighted && enabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    Color.Unspecified
+                }
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** Petunjuk halus khusus potret: putar ke lanskap + Penuhi mudah dijangkau. */
+@Composable
+private fun PortraitHintChip(
+    fillScreen: Boolean,
+    onToggleFillScreen: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 8.dp,
+        color = Color(0xD9121E24),
+        contentColor = Color.White,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ScreenRotation,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp),
+                tint = Color.White.copy(alpha = 0.8f)
+            )
+            Text(
+                text = "Putar ke lanskap agar lebih lega",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.92f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Surface(
+                onClick = onToggleFillScreen,
+                color = if (fillScreen) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    Color.White.copy(alpha = 0.12f)
+                },
+                contentColor = if (fillScreen) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    Color.White
+                },
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AspectRatio,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = if (fillScreen) "Penuhi aktif" else "Penuhi",
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Sembunyikan petunjuk potret",
+                    tint = Color.White.copy(alpha = 0.75f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Sheet Lainnya berkelompok: Tampilan, Masukan, Lainnya.
+ * Tombol khusus (Esc/Tab/Ctrl/Alt/Enter/Hapus/panah) tidak menutup sheet
+ * agar bisa ditekan berurutan dan digabung dengan Ctrl/Alt.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MirrorMoreSheet(
     viewOnly: Boolean,
-    fillScreen: Boolean = true,
-    onToggleFillScreen: () -> Unit = {},
+    fillScreen: Boolean,
+    fullscreen: Boolean,
     qualityMode: Int,
     isRecording: Boolean,
     showSpecialKeys: Boolean,
     statsFps: Int,
+    scale: Float,
+    panMode: Boolean,
+    ctrlActive: Boolean,
+    altActive: Boolean,
     onDismiss: () -> Unit,
+    onToggleFillScreen: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onCycleQuality: () -> Unit,
+    onTogglePanMode: () -> Unit,
+    onResetZoom: () -> Unit,
+    onToggleCtrl: () -> Unit,
+    onToggleAlt: () -> Unit,
+    onSpecialKey: (Int) -> Unit,
+    onToggleSpecialKeys: () -> Unit,
     onToggleViewOnly: () -> Unit,
     onSendClipboard: () -> Unit,
     onShortcut: (List<Int>) -> Unit,
     onScreenshot: () -> Unit,
-    onCycleQuality: () -> Unit,
     onToggleRecording: () -> Unit,
-    onToggleSpecialKeys: () -> Unit,
     onReconnect: () -> Unit,
     onOpenGestureHelp: () -> Unit
 ) {
@@ -1790,105 +1841,264 @@ private fun MirrorMoreSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Menu Mirror",
-                style = MaterialTheme.typography.titleLarge
-            )
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                maxItemsInEachRow = 4
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                MoreTile("Lihat", Icons.Rounded.Visibility, viewOnly) {
-                    onToggleViewOnly(); onDismiss()
+                Text(
+                    text = "Lainnya",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (statsFps > 0) {
+                    Text(
+                        text = "$statsFps fps",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                MoreTile("Penuhi", Icons.Rounded.AspectRatio, fillScreen) {
-                    onToggleFillScreen(); onDismiss()
-                }
-                MoreTile("Clipboard", Icons.Rounded.ContentPaste, false) {
-                    onSendClipboard(); onDismiss()
-                }
-                MoreTile("Foto", Icons.Rounded.PhotoCamera, false) {
-                    onScreenshot(); onDismiss()
-                }
-                MoreTile(
-                    when (qualityMode) {
-                        0 -> "Jernih"
-                        2 -> "Hemat"
-                        else -> "Seimbang"
-                    },
-                    Icons.Rounded.HighQuality,
-                    qualityMode != 1
-                ) { onCycleQuality() }
-                MoreTile(
-                    if (isRecording) "Stop Rekam" else "Rekam",
-                    Icons.Rounded.FiberManualRecord,
-                    isRecording
-                ) { onToggleRecording(); onDismiss() }
-                MoreTile("Tombol", Icons.Rounded.Keyboard, showSpecialKeys) {
-                    onToggleSpecialKeys(); onDismiss()
-                }
-                MoreTile("Ctrl+Alt+Del", Icons.Rounded.Keyboard, false) {
-                    onShortcut(
-                        listOf(X11KeySyms.CONTROL_L, X11KeySyms.ALT_L, X11KeySyms.DELETE)
-                    ); onDismiss()
-                }
-                MoreTile("Alt+Tab", Icons.Rounded.Keyboard, false) {
-                    onShortcut(listOf(X11KeySyms.ALT_L, X11KeySyms.TAB)); onDismiss()
-                }
-                MoreTile("Super", Icons.Rounded.Keyboard, false) {
-                    onShortcut(listOf(X11KeySyms.SUPER_L)); onDismiss()
-                }
-                MoreTile("Sambung Ulang", Icons.Rounded.Refresh, false) {
-                    onReconnect(); onDismiss()
-                }
-                MoreTile("Bantuan", Icons.AutoMirrored.Rounded.HelpOutline, false) {
-                    onOpenGestureHelp(); onDismiss()
-                }
-                MoreTile("$statsFps fps", Icons.Rounded.HighQuality, false) { }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+
+            SheetSection(title = "Tampilan") {
+                SheetTileRow {
+                    SheetTile(
+                        label = if (fillScreen) "Penuhi aktif" else "Penuhi",
+                        icon = Icons.Rounded.AspectRatio,
+                        highlighted = fillScreen,
+                        modifier = Modifier.weight(1f)
+                    ) { onToggleFillScreen(); onDismiss() }
+                    SheetTile(
+                        label = if (fullscreen) "Keluar Layar Penuh" else "Layar Penuh",
+                        icon = if (fullscreen) {
+                            Icons.Rounded.FullscreenExit
+                        } else {
+                            Icons.Rounded.Fullscreen
+                        },
+                        highlighted = fullscreen,
+                        modifier = Modifier.weight(1f)
+                    ) { onToggleFullscreen(); onDismiss() }
+                    SheetTile(
+                        label = "Kualitas: " + when (qualityMode) {
+                            0 -> "Jernih"
+                            2 -> "Hemat"
+                            else -> "Seimbang"
+                        },
+                        icon = Icons.Rounded.HighQuality,
+                        highlighted = qualityMode != 1,
+                        modifier = Modifier.weight(1f)
+                    ) { onCycleQuality() }
+                }
+                if (scale > 1.01f) {
+                    SheetTileRow {
+                        SheetTile(
+                            label = "Geser",
+                            icon = Icons.Rounded.PanTool,
+                            highlighted = panMode,
+                            modifier = Modifier.weight(1f)
+                        ) { onTogglePanMode(); onDismiss() }
+                        SheetTile(
+                            label = "Zoom 100%",
+                            icon = Icons.Rounded.ZoomOutMap,
+                            highlighted = false,
+                            modifier = Modifier.weight(1f)
+                        ) { onResetZoom(); onDismiss() }
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            SheetSection(title = "Masukan") {
+                SheetTileRow {
+                    SheetTile("Esc", Icons.Rounded.Keyboard, false, Modifier.weight(1f)) {
+                        onSpecialKey(X11KeySyms.ESCAPE)
+                    }
+                    SheetTile("Tab", Icons.Rounded.Keyboard, false, Modifier.weight(1f)) {
+                        onSpecialKey(X11KeySyms.TAB)
+                    }
+                    SheetTile("Ctrl", Icons.Rounded.Keyboard, ctrlActive, Modifier.weight(1f)) {
+                        onToggleCtrl()
+                    }
+                    SheetTile("Alt", Icons.Rounded.Keyboard, altActive, Modifier.weight(1f)) {
+                        onToggleAlt()
+                    }
+                }
+                SheetTileRow {
+                    SheetTile("Enter", Icons.Rounded.Keyboard, false, Modifier.weight(1f)) {
+                        onSpecialKey(X11KeySyms.RETURN)
+                    }
+                    SheetTile("Hapus", Icons.Rounded.Keyboard, false, Modifier.weight(1f)) {
+                        onSpecialKey(X11KeySyms.BACKSPACE)
+                    }
+                    SheetTile(
+                        label = "Tombol Khusus",
+                        icon = Icons.Rounded.Keyboard,
+                        highlighted = showSpecialKeys,
+                        modifier = Modifier.weight(2f)
+                    ) { onToggleSpecialKeys(); onDismiss() }
+                }
+                SheetTileRow {
+                    SheetTile(
+                        "Kiri", Icons.Rounded.KeyboardArrowLeft, false, Modifier.weight(1f)
+                    ) { onSpecialKey(X11KeySyms.LEFT) }
+                    SheetTile(
+                        "Atas", Icons.Rounded.KeyboardArrowUp, false, Modifier.weight(1f)
+                    ) { onSpecialKey(X11KeySyms.UP) }
+                    SheetTile(
+                        "Bawah", Icons.Rounded.KeyboardArrowDown, false, Modifier.weight(1f)
+                    ) { onSpecialKey(X11KeySyms.DOWN) }
+                    SheetTile(
+                        "Kanan", Icons.Rounded.KeyboardArrowRight, false, Modifier.weight(1f)
+                    ) { onSpecialKey(X11KeySyms.RIGHT) }
+                }
+                SheetTileRow {
+                    SheetTile(
+                        "Ctrl+Alt+Del", Icons.Rounded.Keyboard, false, Modifier.weight(1f)
+                    ) {
+                        onShortcut(
+                            listOf(
+                                X11KeySyms.CONTROL_L,
+                                X11KeySyms.ALT_L,
+                                X11KeySyms.DELETE
+                            )
+                        )
+                        onDismiss()
+                    }
+                    SheetTile(
+                        "Alt+Tab", Icons.Rounded.Keyboard, false, Modifier.weight(1f)
+                    ) {
+                        onShortcut(listOf(X11KeySyms.ALT_L, X11KeySyms.TAB))
+                        onDismiss()
+                    }
+                    SheetTile(
+                        "Super", Icons.Rounded.Keyboard, false, Modifier.weight(1f)
+                    ) {
+                        onShortcut(listOf(X11KeySyms.SUPER_L))
+                        onDismiss()
+                    }
+                }
+            }
+
+            SheetSection(title = "Lainnya") {
+                SheetTileRow {
+                    SheetTile(
+                        label = if (viewOnly) "Lihat aktif" else "Lihat",
+                        icon = Icons.Rounded.Visibility,
+                        highlighted = viewOnly,
+                        modifier = Modifier.weight(1f)
+                    ) { onToggleViewOnly(); onDismiss() }
+                    SheetTile(
+                        "Clipboard", Icons.Rounded.ContentPaste, false, Modifier.weight(1f)
+                    ) { onSendClipboard(); onDismiss() }
+                    SheetTile(
+                        "Foto", Icons.Rounded.PhotoCamera, false, Modifier.weight(1f)
+                    ) { onScreenshot(); onDismiss() }
+                    SheetTile(
+                        label = if (isRecording) "Stop Rekam" else "Rekam",
+                        icon = Icons.Rounded.FiberManualRecord,
+                        highlighted = isRecording,
+                        modifier = Modifier.weight(1f)
+                    ) { onToggleRecording(); onDismiss() }
+                }
+                SheetTileRow {
+                    SheetTile(
+                        "Sambung Ulang", Icons.Rounded.Refresh, false, Modifier.weight(1f)
+                    ) { onReconnect(); onDismiss() }
+                    SheetTile(
+                        label = "Bantuan Gestur",
+                        icon = Icons.AutoMirrored.Rounded.HelpOutline,
+                        highlighted = false,
+                        modifier = Modifier.weight(1f)
+                    ) { onOpenGestureHelp(); onDismiss() }
+                    Spacer(modifier = Modifier.weight(2f))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun MoreTile(
+private fun SheetSection(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        content()
+    }
+}
+
+@Composable
+private fun SheetTileRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun SheetTile(
     label: String,
     icon: ImageVector,
     highlighted: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(82.dp),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.heightIn(min = 64.dp),
+        shape = RoundedCornerShape(16.dp),
         color = if (highlighted) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceVariant
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
         },
         contentColor = if (highlighted) {
             MaterialTheme.colorScheme.onPrimaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        border = if (highlighted) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+        } else {
+            null
         }
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            verticalArrangement = Arrangement.Center
         ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (highlighted) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    Color.Unspecified
+                }
+            )
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                softWrap = false
+                fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                maxLines = 2
             )
         }
     }
@@ -1897,13 +2107,16 @@ private fun MoreTile(
 @Composable
 private fun StatusBadgeRow(
     connectionState: RfbConnectionState,
-    scale: Float
+    scale: Float,
+    durationLabel: String = ""
 ) {
     val (dotColor, label) = when (connectionState) {
         is RfbConnectionState.Connecting -> Color(0xFFF5B749) to connectionState.stage
         is RfbConnectionState.Connected -> {
             val zoomText = if (scale > 1.01f) " • ${(scale * 100).roundToInt()}%" else ""
-            Color(0xFF4CD080) to "Terhubung • ${connectionState.width}x${connectionState.height} • RFB ${connectionState.negotiatedVersion}$zoomText"
+            val durText = durationLabel.removePrefix("Durasi ")
+                .takeIf { it.isNotEmpty() }?.let { " • $it" } ?: ""
+            Color(0xFF4CD080) to "Terhubung • ${connectionState.width}x${connectionState.height}$durText$zoomText"
         }
         RfbConnectionState.Disconnected -> Color(0xFF98A6AD) to "Terputus"
         is RfbConnectionState.Error -> Color(0xFFEF6C64) to "Galat: ${connectionState.message}"
@@ -1929,37 +2142,6 @@ private fun StatusBadgeRow(
 }
 
 @Composable
-private fun CompactToolbarChip(
-    label: String,
-    highlighted: Boolean,
-    onClick: () -> Unit,
-    icon: ImageVector? = null
-) {
-    Surface(
-        onClick = onClick,
-        color = if (highlighted) MaterialTheme.colorScheme.primary else Color(0x33FFFFFF),
-        contentColor = if (highlighted) MaterialTheme.colorScheme.onPrimary else Color.White,
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (icon != null) {
-                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(15.dp))
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
-    }
-}
-
-@Composable
 private fun SpecialKeysBar(
     ctrlActive: Boolean,
     altActive: Boolean,
@@ -1977,7 +2159,6 @@ private fun SpecialKeysBar(
     ) {
         Row(
             modifier = Modifier
-                .navigationBarsPadding()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2016,7 +2197,9 @@ private fun KeyCapButton(
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         )
     }
 }

@@ -1,7 +1,9 @@
 package id.mrobis.siobi.miror.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,29 +30,30 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Monitor
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Monitor
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +64,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,11 +73,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,6 +113,7 @@ fun HostListScreen(
     var prefillAddress by remember { mutableStateOf<String?>(null) }
     var prefillPort by remember { mutableStateOf<Int?>(null) }
     var hostPendingDelete by remember { mutableStateOf<HostProfile?>(null) }
+    var showSettingsMenu by remember { mutableStateOf(false) }
 
     val selectedHost = remember(hosts, selectedHostId) {
         hosts.firstOrNull { it.id == selectedHostId } ?: hosts.firstOrNull()
@@ -128,96 +134,116 @@ fun HostListScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .shadow(6.dp, RoundedCornerShape(13.dp))
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primary,
-                                            Color(0xFF14A3B8)
-                                        )
-                                    )
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    shape = RoundedCornerShape(10.dp)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Monitor,
+                                imageVector = Icons.Outlined.Monitor,
                                 contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "siobi miror",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
+                            text = "Siobi Miror",
+                            style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
-                        Text(
-                            text = "Klien VNC jaringan lokal & Tailscale",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        }
                     }
                 },
                 actions = {
-                    IconButton(onClick = onExportHosts) {
-                        Icon(
-                            imageVector = Icons.Rounded.FileUpload,
-                            contentDescription = "Ekspor daftar host"
-                        )
-                    }
-                    IconButton(onClick = onImportHosts) {
-                        Icon(
-                            imageVector = Icons.Rounded.FileDownload,
-                            contentDescription = "Impor daftar host"
-                        )
-                    }
-                    IconButton(onClick = onOpenAppLock) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Kunci aplikasi"
-                        )
-                    }
-                    IconButton(onClick = onCheckUpdate) {
-                        Icon(
-                            imageVector = Icons.Rounded.SystemUpdate,
-                            contentDescription = "Cek pembaruan"
-                        )
-                    }
-                    TextButton(onClick = onOpenGuide) {
+                    TextButton(
+                        onClick = onOpenGuide,
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text("Panduan", maxLines = 1, softWrap = false)
+                    }
+                    Box {
+                        TextButton(
+                            onClick = { showSettingsMenu = true },
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Pengaturan", maxLines = 1, softWrap = false)
+                        }
+                        DropdownMenu(
+                            expanded = showSettingsMenu,
+                            onDismissRequest = { showSettingsMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Kunci aplikasi") },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Lock, contentDescription = null)
+                                },
+                                onClick = {
+                                    showSettingsMenu = false
+                                    onOpenAppLock()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Ekspor daftar host") },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.FileUpload, contentDescription = null)
+                                },
+                                onClick = {
+                                    showSettingsMenu = false
+                                    onExportHosts()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Impor daftar host") },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.FileDownload, contentDescription = null)
+                                },
+                                onClick = {
+                                    showSettingsMenu = false
+                                    onImportHosts()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Cek pembaruan") },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.SystemUpdate, contentDescription = null)
+                                },
+                                onClick = {
+                                    showSettingsMenu = false
+                                    onCheckUpdate()
+                                }
+                            )
+                        }
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            if (hosts.isNotEmpty()) {
-                ExtendedFloatingActionButton(
-                    onClick = { openNewHostEditor() },
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = { Text("Tambah Host", maxLines = 1, softWrap = false) }
-                )
-            }
         }
     ) { innerPadding ->
         BoxWithConstraints(
@@ -226,6 +252,8 @@ fun HostListScreen(
                 .padding(innerPadding)
         ) {
             val isWideTablet = maxWidth >= 720.dp
+            val onlineCount = hosts.count { hostOnline[it.id] == true }
+            val knownCount = hosts.count { hostOnline.containsKey(it.id) }
 
             if (hosts.isEmpty()) {
                 EmptyHostsView(
@@ -237,25 +265,29 @@ fun HostListScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     LazyColumn(
                         modifier = Modifier
                             .weight(1.1f)
                             .fillMaxHeight(),
-                        contentPadding = PaddingValues(bottom = 88.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        item { ModernHeroBanner() }
                         item {
-                            ScanNetworkBannerButton(onClick = onStartNetworkScan)
+                            NetworkSummaryCard(
+                                hostCount = hosts.size,
+                                onlineCount = onlineCount,
+                                knownCount = knownCount,
+                                onScanNetwork = onStartNetworkScan,
+                                onAddHost = { openNewHostEditor() }
+                            )
                         }
                         items(hosts, key = { it.id }) { host ->
                             HostCard(
                                 host = host,
                                 isSelected = selectedHost?.id == host.id,
-                                showQuickActions = false,
                                 onClick = { onSelectHost(host.id) },
                                 onConnect = { onConnectHost(host) },
                                 onEdit = { openEditHostEditor(host) },
@@ -266,6 +298,7 @@ fun HostListScreen(
                                 onWakeAndConnect = { onWakeAndConnect(host) }
                             )
                         }
+                        item { SecurityReminderNote() }
                     }
 
                     Box(
@@ -276,6 +309,7 @@ fun HostListScreen(
                         if (selectedHost != null) {
                             HostDetailPane(
                                 host = selectedHost,
+                                online = hostOnline[selectedHost.id],
                                 onConnect = { onConnectHost(selectedHost) },
                                 onEdit = { openEditHostEditor(selectedHost) },
                                 onDelete = { hostPendingDelete = selectedHost },
@@ -287,21 +321,27 @@ fun HostListScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 8.dp,
+                        bottom = 32.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    item { ModernHeroBanner() }
                     item {
-                        ScanNetworkBannerButton(onClick = onStartNetworkScan)
-                    }
-                    item {
-                        SecurityReminderBanner()
+                        NetworkSummaryCard(
+                            hostCount = hosts.size,
+                            onlineCount = onlineCount,
+                            knownCount = knownCount,
+                            onScanNetwork = onStartNetworkScan,
+                            onAddHost = { openNewHostEditor() }
+                        )
                     }
                     items(hosts, key = { it.id }) { host ->
                         HostCard(
                             host = host,
                             isSelected = selectedHost?.id == host.id,
-                            showQuickActions = true,
                             onClick = { onSelectHost(host.id) },
                             onConnect = { onConnectHost(host) },
                             onEdit = { openEditHostEditor(host) },
@@ -312,6 +352,7 @@ fun HostListScreen(
                             onWakeAndConnect = { onWakeAndConnect(host) }
                         )
                     }
+                    item { SecurityReminderNote() }
                 }
             }
         }
@@ -346,22 +387,35 @@ fun HostListScreen(
     hostPendingDelete?.let { host ->
         AlertDialog(
             onDismissRequest = { hostPendingDelete = null },
-            title = { Text("Hapus Host?") },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Hapus host?") },
             text = {
-                Text("Host \"${host.name}\" (${host.address}:${host.port}) beserta kata sandi terenkripsinya akan dihapus dari perangkat ini.")
+                Text(
+                    "Host \"${host.name}\" (${host.address}:${host.port}) beserta kata " +
+                        "sandi terenkripsinya akan dihapus dari perangkat ini."
+                )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         onDeleteHost(host.id)
                         hostPendingDelete = null
-                    }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false)
+                    Text("Hapus", maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { hostPendingDelete = null }) {
+                OutlinedButton(
+                    onClick = { hostPendingDelete = null },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
                     Text("Batal", maxLines = 1, softWrap = false)
                 }
             }
@@ -369,112 +423,79 @@ fun HostListScreen(
     }
 }
 
-
+/** Ringkasan kecil status jaringan + aksi utama pindai (pengganti hero lama). */
 @Composable
-private fun ModernHeroBanner() {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(10.dp, RoundedCornerShape(28.dp)),
-        shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent
-    ) {
-        Row(
-            modifier = Modifier
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF073B3A), Color(0xFF0E6E7E), Color(0xFF14A3B8))
-                    )
-                )
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Layar laptop, dekat di tangan",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Kualitas otomatis dan sambung ulang pintar siap menjaga sesi tetap nyaman.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.88f)
-                )
-            }
-            CaterpillarAnimation(
-                modifier = Modifier
-                    .width(132.dp)
-                    .height(82.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScanNetworkBannerButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun NetworkSummaryCard(
+    hostCount: Int,
+    onlineCount: Int,
+    knownCount: Int,
+    onScanNetwork: () -> Unit,
+    onAddHost: () -> Unit
 ) {
     Surface(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(22.dp)),
-        shape = RoundedCornerShape(22.dp),
-        color = Color.Transparent
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp
     ) {
-        Row(
-            modifier = Modifier
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary,
-                            Color(0xFF14A3B8)
-                        )
-                    )
-                )
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.22f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Wifi,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(23.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = "Pindai Jaringan",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    maxLines = 1,
-                    softWrap = false
+                    text = "Jaringan lokal",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Temukan laptop di Wi-Fi yang sama",
+                    text = if (knownCount == 0) {
+                        "Memeriksa status $hostCount host…"
+                    } else {
+                        "$onlineCount dari $hostCount host online"
+                    },
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = "Sambung lewat LAN atau Tailscale. Status diperbarui otomatis.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onScanNetwork,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Wifi,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text("Pindai Jaringan", maxLines = 1, softWrap = false)
+                }
+                OutlinedButton(
+                    onClick = onAddHost,
+                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Tambah Host", maxLines = 1, softWrap = false)
+                }
+            }
         }
     }
 }
@@ -499,65 +520,123 @@ private fun EmptyHostsView(
                 .widthIn(max = 400.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            CaterpillarAnimation(
-                modifier = Modifier
-                    .width(190.dp)
-                    .height(118.dp)
-            )
-            Spacer(modifier = Modifier.height(14.dp))
+            EmptyHostsIllustration()
+            Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = "Belum ada host VNC tersimpan",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Medium,
+                text = "Belum ada host",
+                style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Pindai Wi-Fi lokal untuk menemukan laptop Anda secara otomatis, atau tambahkan alamat host secara manual.",
+                text = "Pindai jaringan untuk menemukan laptop di Wi-Fi yang sama, " +
+                    "atau tambahkan host secara manual.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Button(
                 onClick = onScanNetwork,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp)
             ) {
-                Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    Icons.Outlined.Wifi,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Pindai Jaringan", maxLines = 1, softWrap = false)
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            FilledTonalButton(
+            OutlinedButton(
                 onClick = onAddHost,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp)
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(
+                    Icons.Outlined.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Tambah Host", maxLines = 1, softWrap = false)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            OutlinedButton(
-                onClick = onOpenGuide,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) {
+            TextButton(onClick = onOpenGuide) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text("Panduan Server", maxLines = 1, softWrap = false)
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
-            SecurityReminderBanner()
+            Spacer(modifier = Modifier.height(16.dp))
+            SecurityReminderNote()
         }
+    }
+}
+
+/** Ilustrasi garis sederhana: monitor + titik status, tanpa gradien. */
+@Composable
+private fun EmptyHostsIllustration() {
+    val lineColor = MaterialTheme.colorScheme.outline
+    val accentColor = MaterialTheme.colorScheme.primary
+    Canvas(
+        modifier = Modifier
+            .width(132.dp)
+            .height(92.dp)
+    ) {
+        val stroke = 2.dp.toPx()
+        val screenWidth = size.width * 0.82f
+        val screenHeight = size.height * 0.62f
+        val left = (size.width - screenWidth) / 2f
+        val top = size.height * 0.06f
+        drawRoundRect(
+            color = lineColor,
+            topLeft = Offset(left, top),
+            size = Size(screenWidth, screenHeight),
+            cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+            style = Stroke(width = stroke)
+        )
+        // Garis bawah layar
+        drawLine(
+            color = lineColor,
+            start = Offset(left, top + screenHeight * 0.78f),
+            end = Offset(left + screenWidth, top + screenHeight * 0.78f),
+            strokeWidth = stroke
+        )
+        // Titik status
+        drawCircle(
+            color = accentColor,
+            radius = 4.dp.toPx(),
+            center = Offset(size.width / 2f, top + screenHeight * 0.89f)
+        )
+        // Leher + alas monitor
+        drawLine(
+            color = lineColor,
+            start = Offset(size.width / 2f, top + screenHeight),
+            end = Offset(size.width / 2f, size.height * 0.86f),
+            strokeWidth = stroke
+        )
+        drawLine(
+            color = lineColor,
+            start = Offset(size.width * 0.34f, size.height * 0.90f),
+            end = Offset(size.width * 0.66f, size.height * 0.90f),
+            strokeWidth = stroke
+        )
     }
 }
 
@@ -566,7 +645,6 @@ private fun EmptyHostsView(
 private fun HostCard(
     host: HostProfile,
     isSelected: Boolean,
-    showQuickActions: Boolean,
     onClick: () -> Unit,
     onConnect: () -> Unit,
     onEdit: () -> Unit,
@@ -576,18 +654,15 @@ private fun HostCard(
     onTogglePin: () -> Unit = {},
     onWakeAndConnect: () -> Unit = {}
 ) {
+    var showMenu by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(if (isSelected) 10.dp else 3.dp, RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
+            containerColor = MaterialTheme.colorScheme.surface
         ),
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
@@ -596,38 +671,32 @@ private fun HostCard(
             } else {
                 MaterialTheme.colorScheme.outlineVariant
             }
-        )
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header: Nama + alamat:port di kiri, ikon ubah/hapus terpisah di kanan
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    Color(0xFF14A3B8)
-                                )
-                            )
-                        ),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = host.name.trim().take(1).uppercase().ifBlank { "S" },
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
+                    Icon(
+                        imageVector = Icons.Outlined.Computer,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
@@ -638,115 +707,184 @@ private fun HostCard(
                     Text(
                         text = host.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${host.address}:${host.port}",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when (online) {
-                                        true -> Color(0xFF2FBF71)
-                                        false -> Color(0xFFE05252)
-                                        null -> MaterialTheme.colorScheme.outline
-                                    }
-                                )
-                        )
-                        Text(
-                            text = "${host.address}:${host.port}" + when (online) {
-                                true -> "  •  siap"
-                                false -> "  •  tidak terjangkau"
-                                null -> ""
-                            },
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (host.lastConnectedAt > 0L) {
-                        Text(
-                            text = "Terakhir login " + java.text.SimpleDateFormat(
-                                "d MMM HH:mm", java.util.Locale("id", "ID")
-                            ).format(java.util.Date(host.lastConnectedAt)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
 
-                if (showQuickActions) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(0.dp)
+                Box {
+                    IconButton(
+                        onClick = { showMenu = true },
+                        modifier = Modifier.size(44.dp)
                     ) {
-                        IconButton(
-                            onClick = onTogglePin,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PushPin,
-                                contentDescription = if (host.pinned) "Lepas sematan" else "Sematkan host",
-                                modifier = Modifier.size(20.dp),
-                                tint = if (host.pinned) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = "Menu host ${host.name}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        if (host.macAddress.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text("Bangunkan lalu sambung") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.PowerSettingsNew,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onWakeAndConnect()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Bangunkan saja (WoL)") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.PowerSettingsNew,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onWake()
                                 }
                             )
                         }
-                        IconButton(
-                            onClick = onEdit,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Ubah host",
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(
-                            onClick = onDelete,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Delete,
-                                contentDescription = "Hapus host",
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(if (host.pinned) "Lepas sematan" else "Sematkan")
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.PushPin, contentDescription = null)
+                            },
+                            onClick = {
+                                showMenu = false
+                                onTogglePin()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Edit, contentDescription = null)
+                            },
+                            onClick = {
+                                showMenu = false
+                                onEdit()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "Hapus",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onDelete()
+                            }
+                        )
                     }
                 }
             }
 
-            // Metadata: chip platform + label sandi pendek (FlowRow aman di lebar sempit)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Surface(
+                Row(
                     modifier = Modifier.align(Alignment.CenterVertically),
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when (online) {
+                                    true -> Color(0xFF1F9D55)
+                                    false -> Color(0xFFD64545)
+                                    null -> MaterialTheme.colorScheme.outline
+                                }
+                            )
+                    )
                     Text(
-                        text = host.osType.shortLabel,
+                        text = when (online) {
+                            true -> "Online"
+                            false -> "Offline"
+                            null -> "Memeriksa…"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        softWrap = false
                     )
+                }
+
+                Surface(
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = host.osType.shortLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+
+                if (host.pinned) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PushPin,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "Disematkan",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
 
                 Row(
@@ -755,9 +893,13 @@ private fun HostCard(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Icon(
-                        imageVector = if (host.hasSavedPassword) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                        imageVector = if (host.hasSavedPassword) {
+                            Icons.Outlined.Lock
+                        } else {
+                            Icons.Outlined.LockOpen
+                        },
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
@@ -780,41 +922,34 @@ private fun HostCard(
                 )
             }
 
-            // Tombol utama Sambung lebar penuh di bagian bawah kartu (tidak pernah terjepit)
-            if (showQuickActions && host.macAddress.isNotBlank()) {
-                FilledTonalButton(
-                    onClick = onWakeAndConnect,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PowerSettingsNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (host.lastConnectedAt > 0L) {
+                    Text(
+                        text = "Terakhir tersambung " + java.text.SimpleDateFormat(
+                            "d MMM HH:mm", java.util.Locale("id", "ID")
+                        ).format(java.util.Date(host.lastConnectedAt)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Bangunkan lalu Sambung", maxLines = 1, softWrap = false)
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
-            }
-
-            if (showQuickActions) {
                 Button(
                     onClick = onConnect,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(15.dp)
+                    modifier = Modifier.height(44.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    contentPadding = PaddingValues(horizontal = 22.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Sambung",
+                        style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -827,6 +962,7 @@ private fun HostCard(
 @Composable
 private fun HostDetailPane(
     host: HostProfile,
+    online: Boolean?,
     onConnect: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -840,75 +976,118 @@ private fun HostDetailPane(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(
                 modifier = Modifier.padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = host.name,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${host.address}:${host.port}",
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = host.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${host.address}:${host.port}",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when (online) {
+                                        true -> Color(0xFF1F9D55)
+                                        false -> Color(0xFFD64545)
+                                        null -> MaterialTheme.colorScheme.outline
+                                    }
+                                )
+                        )
+                        Text(
+                            text = when (online) {
+                                true -> "Online"
+                                false -> "Offline"
+                                null -> "Memeriksa…"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 DetailRow(label = "Platform", value = host.osType.label)
                 DetailRow(
-                    label = "Kata Sandi",
+                    label = "Kata sandi",
                     value = if (host.hasSavedPassword) {
-                        "Sandi tersimpan terenkripsi (Android Keystore)"
+                        "Tersimpan terenkripsi (Android Keystore)"
                     } else {
                         "Tanpa sandi (mode keamanan None)"
                     }
                 )
+                if (host.macAddress.isNotBlank()) {
+                    DetailRow(label = "Alamat MAC (Wake-on-LAN)", value = host.macAddress)
+                }
                 DetailRow(
                     label = "Catatan",
                     value = host.notes.ifBlank { "Tidak ada catatan tambahan." }
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Button(
-                    onClick = onConnect,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(15.dp)
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Sambung", maxLines = 1, softWrap = false)
-                }
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilledTonalButton(
-                        onClick = onEdit,
-                        modifier = Modifier.weight(1f)
+                    Button(
+                        onClick = onConnect,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 26.dp)
                     ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("Sambung", maxLines = 1, softWrap = false)
+                    }
+                    OutlinedButton(
+                        onClick = onEdit,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Ubah", maxLines = 1, softWrap = false)
+                        Text("Edit", maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = onDelete,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Hapus", maxLines = 1, softWrap = false)
                     }
@@ -916,16 +1095,21 @@ private fun HostDetailPane(
             }
         }
 
-        SecurityReminderBanner()
-
         OutlinedButton(
             onClick = onOpenGuide,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.height(48.dp),
+            shape = RoundedCornerShape(14.dp)
         ) {
-            Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(7.dp))
             Text("Buka Panduan Server", maxLines = 1, softWrap = false)
         }
+
+        SecurityReminderNote()
     }
 }
 
@@ -946,27 +1130,25 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun SecurityReminderBanner(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-        shape = MaterialTheme.shapes.medium
+private fun SecurityReminderNote(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Security,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            Text(
-                text = "Gunakan hanya di LAN lokal atau Tailscale. Jangan membuka port VNC (5900) ke internet publik.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
+        Icon(
+            imageVector = Icons.Outlined.Shield,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = "Gunakan hanya di LAN lokal atau Tailscale. " +
+                "Jangan membuka port VNC (5900) ke internet publik.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
