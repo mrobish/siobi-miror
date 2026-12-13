@@ -254,14 +254,18 @@ if (Test-Path $ConfigFile) {
 }
 Write-Ok 'Kata sandi tersimpan terenkripsi DPAPI di ProgramData.'
 
-# --- Firewall: TCP 5910, profil Private, LocalSubnet + Tailscale ---
+# --- Firewall: TCP 5910, semua profil (Private+Public), LocalSubnet + Tailscale ---
+# Wifi baru (kantor dll) secara bawaan dianggap Public oleh Windows;
+# aturan harus berlaku di semua profil agar tidak perlu mengubah
+# jaringan jadi Private dulu. Batasan alamat tetap: hanya jaringan
+# lokal yang sama dan Tailscale, dari internet tetap tertutup.
 Write-Step '4/6' 'Atur firewall'
 Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue |
     Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName $FirewallRule `
     -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port `
     -Program $InstalledExe `
-    -Profile Private `
+    -Profile Any `
     -RemoteAddress @('LocalSubnet', '100.64.0.0/10') | Out-Null
 Write-Ok "Port $Port hanya untuk jaringan lokal dan Tailscale (profil Private)."
 
