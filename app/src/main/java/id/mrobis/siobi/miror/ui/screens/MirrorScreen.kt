@@ -117,6 +117,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -259,9 +260,15 @@ fun MirrorScreen(
         }
     }
 
-    // Dinamis penuh (bawaan aktif): desktop utuh ditarik memenuhi layar HP/tablet
-    // tanpa hitam di sisi. Nonaktif = perbandingan asli (mungkin ada hitam di sisi).
-    var fillScreen by rememberSaveable { mutableStateOf(true) }
+    // Penuhi bersifat opsional: bawaan mati (perbandingan asli, mungkin ada
+    // hitam di sisi). Pilihan pengguna diingat untuk koneksi berikutnya.
+    // Kunci v2 supaya pilihan lama yang bawaannya aktif tidak terbawa.
+    val displayPrefs = LocalContext.current.getSharedPreferences(
+        "display_preferences", android.content.Context.MODE_PRIVATE
+    )
+    var fillScreen by rememberSaveable {
+        mutableStateOf(displayPrefs.getBoolean("fill_screen_v2", false))
+    }
     var scale by remember { mutableFloatStateOf(1.0f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
@@ -329,6 +336,7 @@ fun MirrorScreen(
 
     fun toggleFillScreen() {
         fillScreen = !fillScreen
+        displayPrefs.edit().putBoolean("fill_screen_v2", fillScreen).apply()
         scale = 1.0f
         panX = 0f
         panY = 0f
