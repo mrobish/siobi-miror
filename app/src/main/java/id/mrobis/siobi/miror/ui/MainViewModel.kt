@@ -36,7 +36,8 @@ import java.net.Socket
 enum class AppScreen {
     HOST_LIST,
     MIRROR,
-    GUIDE
+    GUIDE,
+    FILES
 }
 
 data class FrameRenderState(
@@ -127,13 +128,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var userWantsDisconnect = false
     private var reconnectAttempts = 0
-    private var reconnectJob: Job? = null
-    private var effectiveAutoQuality = 1
-    private var lastAutoQualityChangeMs = 0L
-    private var stillSeconds = 0
 
-    /** Kualitas gambar: 0 jernih, 1 seimbang, 2 hemat data, 3 otomatis. */
-    private val _qualityMode = MutableStateFlow(prefs.getInt(KEY_QUALITY_MODE, 3))
+    /** Kualitas gambar: 0 jernih, 1 seimbang, 2 hemat data. */
+    private val _qualityMode = MutableStateFlow(prefs.getInt(KEY_QUALITY_MODE, 1))
     val qualityMode: StateFlow<Int> = _qualityMode.asStateFlow()
 
     /** Statistik koneksi: frame per detik. */
@@ -197,8 +194,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 when (state) {
                     is RfbConnectionState.Connected -> {
                         reconnectAttempts = 0
-                        reconnectJob?.cancel()
-                        reconnectJob = null
                         val host = _activeHost.value
                         if (host != null) {
                             val updated = host.copy(
@@ -211,32 +206,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     is RfbConnectionState.Error -> {
                         val host = _activeHost.value
                         if (!userWantsDisconnect && host != null &&
-                            _screen.value == AppScreen.MIRROR && reconnectAttempts < 8 &&
-                            reconnectJob?.isActive != true
+                            (_screen.value == AppScreen.MIRROR ||
+                                _screen.value == AppScreen.FILES) && reconnectAttempts < 5
                         ) {
                             reconnectAttempts++
-                            val attempt = reconnectAttempts
-                            val waitSeconds = when (attempt) {
-                                1 -> 1L
-                                2 -> 2L
-                                3 -> 4L
-                                4 -> 8L
-                                5 -> 15L
-                                else -> 30L
-                            }
                             _notice.value =
-                                "Koneksi terputus. Menyambung ulang dalam $waitSeconds detik ($attempt/8)..."
-                            reconnectJob = viewModelScope.launch {
-                                delay(waitSeconds * 1_000)
-                                if (!userWantsDisconnect && _screen.value == AppScreen.MIRROR &&
-                                    _activeHost.value?.id == host.id
-                                ) {
-                                    connectInternal(host)
-                                }
+                                "Koneksi terputus, menyambung ulang ($reconnectAttempts/5)..."
+                            delay(3_000)
+                            if (!userWantsDisconnect &&
+                                (_screen.value == AppScreen.MIRROR ||
+                                    _screen.value == AppScreen.FILES)
+                            ) {
+                                connectInternal(host)
                             }
-                        } else if (reconnectAttempts >= 8) {
-                            _notice.value =
-                                "Belum berhasil menyambung ulang. Periksa Wi-Fi lalu ketuk Sambung Ulang."
                         }
                     }
                     else -> Unit
@@ -251,51 +233,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             while (isActive) {
                 delay(1_000)
                 val frames = rfbClient.framesReceived
-                val fps = (frames - lastFrames).toInt().coerceAtLeast(0)
-                _statsFps.value = fps
+                _statsFps.value = (frames - lastFrames).toInt().coerceAtLeast(0)
                 lastFrames = frames
-                adjustAutoQuality(fps)
             }
         }
     }
 
-    private fun adjustAutoQuality(fps: Int) {
-        if (_qualityMode.value != 3 || connectionState.value !is RfbConnectionState.Connected) {
-            stillSeconds = 0
-            return
-        }
-        stillSeconds = if (fps == 0) stillSeconds + 1 else 0
-        val target = when {
-            stillSeconds >= 3 -> 0 // layar diam: tampilkan sejernih mungkin
-            fps in 1..5 -> 2 // gerakan tersendat: hemat data
-            fps in 6..14 -> 1
-            else -> 0
-        }
-        val now = System.currentTimeMillis()
-        if (target != effectiveAutoQuality && now - lastAutoQualityChangeMs >= 4_000) {
-            effectiveAutoQuality = target
-            lastAutoQualityChangeMs = now
-            rfbClient.setQualityMode(target)
-        }
-    }
-
     fun cycleQualityMode() {
-        val next = (_qualityMode.value + 1) % 4
+        val next = (_qualityMode.value + 1) % 3
         _qualityMode.value = next
         prefs.edit().putInt(KEY_QUALITY_MODE, next).apply()
-        if (next != 3) {
-            effectiveAutoQuality = next
-            rfbClient.setQualityMode(next)
-        } else {
-            effectiveAutoQuality = 1
-            lastAutoQualityChangeMs = 0L
-            rfbClient.setQualityMode(1)
-        }
         _notice.value = when (next) {
-            0 -> "Kualitas Jernih."
-            2 -> "Kualitas Hemat data."
-            3 -> "Kualitas Otomatis menyesuaikan gerakan dan jaringan."
-            else -> "Kualitas Seimbang."
+            0 -> "Kualitas Jernih. Berlaku pada koneksi berikutnya."
+            2 -> "Kualitas Hemat data. Berlaku pada koneksi berikutnya."
+            else -> "Kualitas Seimbang. Berlaku pada koneksi berikutnya."
         }
     }
 
@@ -517,7 +468,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isScanning = true,
                     cidrLabel = plan.cidrLabel,
                     scannedCount = 0,
-                    totalCount = plan.targets.size * VncNetworkScanner.SCAN_PORTS.size,
+                    totalCount = plan.targets.size,
                     results = emptyList(),
                     errorMessage = null,
                     wasCancelled = false
@@ -527,7 +478,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         val finalList = VncNetworkScanner.scanSubnet(
                             plan = plan,
-                            ports = VncNetworkScanner.SCAN_PORTS,
+                            port = VncNetworkScanner.VNC_PORT,
                             timeoutMs = VncNetworkScanner.DEFAULT_TIMEOUT_MS,
                             maxConcurrency = VncNetworkScanner.DEFAULT_CONCURRENCY,
                             onProgress = { scanned, total ->
@@ -552,8 +503,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _scanState.update { cur ->
                             cur.copy(
                                 isScanning = false,
-                                scannedCount = plan.targets.size * VncNetworkScanner.SCAN_PORTS.size,
-                                totalCount = plan.targets.size * VncNetworkScanner.SCAN_PORTS.size,
+                                scannedCount = plan.targets.size,
+                                totalCount = plan.targets.size,
                                 results = finalList,
                                 wasCancelled = false
                             )
@@ -596,8 +547,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun connectToHost(host: HostProfile) {
         userWantsDisconnect = false
         reconnectAttempts = 0
-        reconnectJob?.cancel()
-        reconnectJob = null
         connectInternal(host)
     }
 
@@ -627,10 +576,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         connectToHost(host)
     }
 
+    /** Buka penjelajah berkas server untuk sesi aktif (port 5911). */
+    fun openFiles() {
+        if (_activeHost.value == null) return
+        _screen.value = AppScreen.FILES
+    }
+
+    fun closeFiles() {
+        _screen.value =
+            if (_activeHost.value != null) AppScreen.MIRROR else AppScreen.HOST_LIST
+    }
+
+    /**
+     * Alamat + kata sandi sesi aktif untuk akses file.
+     * Kata sandi yang sama dengan sesi RFB, diambil dari vault tersimpan.
+     */
+    fun fileTransferTarget(): Pair<String, String?>? {
+        val host = _activeHost.value ?: return null
+        return host.address to repository.getPassword(host.id)
+    }
+
     fun disconnectSession() {
         userWantsDisconnect = true
-        reconnectJob?.cancel()
-        reconnectJob = null
         releaseActiveModifiers()
         rfbClient.disconnect()
     }

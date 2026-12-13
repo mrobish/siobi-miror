@@ -195,6 +195,19 @@ if ($hakKontrol) {
     Write-Ok 'Hak kontrol mati, hanya lihat.'
 }
 
+# --- Akses file: mati secara bawaan, Bos yang memutuskan ---
+Write-Host ''
+Write-Host '  Akses file dari siobi miror?' -ForegroundColor White
+Write-Host '    [1] Mati  - tidak ada transfer berkas (bawaan, paling aman)' -ForegroundColor Gray
+Write-Host '    [2] Hidup - unduh/unggah berkas folder Dokumen, Unduhan, Desktop, Gambar' -ForegroundColor Gray
+$pilihanFile = Read-Host '  Pilih (1/2, Enter = 1)'
+$aksesFile = ($pilihanFile -eq '2')
+if ($aksesFile) {
+    Write-Warn 'Akses file HIDUP di port 5911. Siapa pun yang tahu kata sandi sambungan bisa mengunduh dan mengunggah berkas.'
+} else {
+    Write-Ok 'Akses file mati.'
+}
+
 # --- Hentikan dan hapus service lama bila ada (idempoten) ---
 Write-Step '2/6' 'Siapkan pemasangan'
 $oldService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
@@ -263,11 +276,11 @@ Write-Step '4/6' 'Atur firewall'
 Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue |
     Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName $FirewallRule `
-    -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port `
+    -Direction Inbound -Action Allow -Protocol TCP -LocalPort @($Port, 5911) `
     -Program $InstalledExe `
     -Profile Any `
     -RemoteAddress @('LocalSubnet', '100.64.0.0/10') | Out-Null
-Write-Ok "Port $Port hanya untuk jaringan lokal dan Tailscale (semua profil: Private dan Public)."
+Write-Ok "Port $Port dan 5911 hanya untuk jaringan lokal dan Tailscale (semua profil: Private dan Public)."
 
 # --- Buat service ---
 Write-Step '5/6' 'Buat Windows Service'
@@ -275,6 +288,7 @@ Write-Step '5/6' 'Buat Windows Service'
 # dari PowerShell (binPath berisi spasi) gagal dengan kode 1639.
 $argumenService = "`"$InstalledExe`" --service --aspect=20:9 --max-height=864"
 if ($hakKontrol) { $argumenService += ' --control' }
+if ($aksesFile) { $argumenService += ' --files' }
 New-Service -Name $ServiceName `
     -BinaryPathName $argumenService `
     -DisplayName $DisplayName `
@@ -338,7 +352,12 @@ if ($hakKontrol) {
 } else {
     Write-Host '    ◆ Hak kontrol: mati (hanya lihat).' -ForegroundColor Gray
 }
-Write-Host '    ⚠ Jangan meneruskan port 5910 ke internet publik.' -ForegroundColor Yellow
+if ($aksesFile) {
+    Write-Host '    ◆ Akses file: HIDUP (port 5911, folder Dokumen/Unduhan/Desktop/Gambar).' -ForegroundColor Yellow
+} else {
+    Write-Host '    ◆ Akses file: mati.' -ForegroundColor Gray
+}
+Write-Host '    ⚠ Jangan meneruskan port 5910/5911 ke internet publik.' -ForegroundColor Yellow
 Write-Host ''
 Write-Host '  mrobis Studio · Veil Defender' -ForegroundColor DarkGray
 Write-Host ''

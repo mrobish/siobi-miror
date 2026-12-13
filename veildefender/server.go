@@ -50,7 +50,7 @@ type server struct {
 
 // runServer mendengarkan di addr dan melayani klien sampai proses berhenti
 // atau listener gagal. Dipakai mode konsol dan session worker.
-func runServer(addr, password string, aspect aspectRatio, maxHeight int, control bool) error {
+func runServer(addr, password string, aspect aspectRatio, maxHeight int, control bool, files bool, filesRoots []string, filesMaxMB int64) error {
 	if warning, err := validatePassword(password); err != nil {
 		return err
 	} else if warning != "" {
@@ -66,6 +66,17 @@ func runServer(addr, password string, aspect aspectRatio, maxHeight int, control
 	}
 	log.Printf("%s berjalan di %s (%s, perbandingan kiriman %s)", appName, ln.Addr(), kontrol, aspect)
 
+	if files {
+		var roots []fileRoot
+		if len(filesRoots) > 0 {
+			var err error
+			roots, err = rootsFromPaths(filesRoots)
+			if err != nil {
+				return err
+			}
+		}
+		go startFileService(password, roots, filesMaxMB<<20)
+	}
 	s := &server{password: password, name: appName, capture: wrapCapture(captureScreen, aspect, maxHeight), control: control}
 	for {
 		conn, err := ln.Accept()

@@ -40,7 +40,9 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Keyboard
@@ -77,7 +79,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import android.app.Activity
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -86,7 +87,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -187,7 +187,8 @@ fun MirrorScreen(
     onCycleQuality: () -> Unit = {},
     isRecording: Boolean = false,
     onToggleRecording: () -> Unit = {},
-    statsFps: Int = 0
+    statsFps: Int = 0,
+    onOpenFiles: () -> Unit = {}
 ) {
     var showTopBar by remember { mutableStateOf(true) }
     var showSpecialKeys by remember { mutableStateOf(false) }
@@ -222,14 +223,7 @@ fun MirrorScreen(
 
     // Dinamis penuh (bawaan aktif): desktop utuh ditarik memenuhi layar HP/tablet
     // tanpa hitam di sisi. Nonaktif = perbandingan asli (mungkin ada hitam di sisi).
-    // Pilihan terakhir disimpan agar koneksi berikutnya memakai pilihan yang sama.
-    val context = LocalContext.current
-    val displayPrefs = remember {
-        context.getSharedPreferences("display_preferences", Context.MODE_PRIVATE)
-    }
-    var fillScreen by rememberSaveable {
-        mutableStateOf(displayPrefs.getBoolean("fill_screen", true))
-    }
+    var fillScreen by rememberSaveable { mutableStateOf(true) }
     var scale by remember { mutableFloatStateOf(1.0f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
@@ -297,7 +291,6 @@ fun MirrorScreen(
 
     fun toggleFillScreen() {
         fillScreen = !fillScreen
-        displayPrefs.edit().putBoolean("fill_screen", fillScreen).apply()
         scale = 1.0f
         panX = 0f
         panY = 0f
@@ -979,6 +972,7 @@ fun MirrorScreen(
                 onToggleRecording = onToggleRecording,
                 statsFps = statsFps,
                 durationLabel = durationLabel,
+                onOpenFiles = onOpenFiles,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -1061,11 +1055,10 @@ fun MirrorScreen(
                     when (qualityMode) {
                         0 -> "Jernih"
                         2 -> "Hemat"
-                        3 -> "Otomatis"
                         else -> "Seimbang"
                     },
                     Icons.Rounded.HighQuality,
-                    qualityMode != 3
+                    qualityMode != 1
                 ) { onCycleQuality() },
                 FloatingAction("Tombol", Icons.Rounded.Keyboard, showSpecialKeys) {
                     showSpecialKeys = !showSpecialKeys
@@ -1261,7 +1254,7 @@ private fun MirrorGestureHelpDialog(
                         "Geser 2 jari sejajar atas/bawah: scroll vertikal.",
                         "Geser 2 jari sejajar kiri/kanan: scroll horizontal.",
                         "Saat sedang zoom, tombol Geser di bilah atas juga bisa dipakai untuk menggeser tampilan dengan 1 atau 2 jari.",
-                        "Tombol Penuhi (aktif secara bawaan, pilihan terakhir diingat): desktop utuh ditarik dinamis memenuhi layar HP/tablet tanpa hitam di sisi. Matikan untuk perbandingan asli."
+                        "Tombol Penuhi (aktif secara bawaan): desktop utuh ditarik dinamis memenuhi layar HP/tablet tanpa hitam di sisi. Matikan untuk perbandingan asli."
                     )
                 )
 
@@ -1403,6 +1396,7 @@ private fun MirrorTopBar(
     onToggleRecording: () -> Unit = {},
     statsFps: Int = 0,
     durationLabel: String = "",
+    onOpenFiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showMore by remember { mutableStateOf(false) }
@@ -1566,6 +1560,15 @@ private fun MirrorTopBar(
                     onClick = onOpenKeyboard,
                     icon = Icons.Rounded.Keyboard
                 )
+
+                if (connectionState is RfbConnectionState.Connected) {
+                    CompactToolbarChip(
+                        label = "Berkas",
+                        highlighted = false,
+                        onClick = onOpenFiles,
+                        icon = Icons.Rounded.Folder
+                    )
+                }
 
                 CompactToolbarChip(
                     label = "Lainnya",
@@ -1808,11 +1811,10 @@ private fun MirrorMoreSheet(
                     when (qualityMode) {
                         0 -> "Jernih"
                         2 -> "Hemat"
-                        3 -> "Otomatis"
                         else -> "Seimbang"
                     },
                     Icons.Rounded.HighQuality,
-                    qualityMode != 3
+                    qualityMode != 1
                 ) { onCycleQuality() }
                 MoreTile(
                     if (isRecording) "Stop Rekam" else "Rekam",

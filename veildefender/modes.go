@@ -36,6 +36,9 @@ type options struct {
 	h264Bitrate int
 	control     bool
 	capture     string
+	files       bool
+	filesRoots  []string
+	filesMaxMB  int64
 }
 
 // parseArgs membaca argumen baris perintah VeilDefender.exe.
@@ -45,7 +48,7 @@ type options struct {
 // --set-password, atau --help. Alamat dengar bisa diganti dengan
 // --addr host:port atau --addr=host:port (mode konsol dan worker).
 func parseArgs(args []string) (options, error) {
-	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}, maxHeight: 864, h264Bitrate: 8_000_000, capture: "auto"}
+	opts := options{mode: modeConsole, addr: defaultAddr, aspect: aspectRatio{w: 20, h: 9}, maxHeight: 864, h264Bitrate: 8_000_000, capture: "auto", filesMaxMB: 2048}
 	modeSet := false
 	setMode := func(m runMode, flag string) error {
 		if modeSet && opts.mode != m {
@@ -87,6 +90,20 @@ func parseArgs(args []string) (options, error) {
 			opts.h264Bitrate = n
 		case arg == "--control":
 			opts.control = true
+		case arg == "--files":
+			opts.files = true
+		case strings.HasPrefix(arg, "--files-root="):
+			v := strings.TrimPrefix(arg, "--files-root=")
+			if v == "" {
+				return opts, fmt.Errorf("--files-root butuh path folder")
+			}
+			opts.filesRoots = append(opts.filesRoots, v)
+		case strings.HasPrefix(arg, "--files-max-mb="):
+			n, err := strconv.ParseInt(strings.TrimPrefix(arg, "--files-max-mb="), 10, 64)
+			if err != nil || n <= 0 || n > 102400 {
+				return opts, fmt.Errorf("--files-max-mb tidak wajar: %q", arg)
+			}
+			opts.filesMaxMB = n
 		case strings.HasPrefix(arg, "--capture="):
 			v := strings.TrimPrefix(arg, "--capture=")
 			if v != "auto" && v != "dxgi" && v != "gdi" {
@@ -162,6 +179,12 @@ Pilihan:
   --h264-bitrate=BPS                Bitrate encoder H.264 (bawaan 8000000).
   --control                         Hidupkan hak kontrol mouse + keyboard
                                     dari klien. Bawaan mati (hanya lihat).
+  --files                           Hidupkan transfer berkas di port 5911
+                                    (folder Dokumen/Unduhan/Desktop/Gambar).
+                                    Bawaan mati.
+  --files-root=PATH                 Folder yang boleh diakses (boleh
+                                    diulang, menggantikan bawaan).
+  --files-max-mb=N                  Batas ukuran berkas unggah (bawaan 2048).
 
 Kata sandi 6-8 karakter. Autentikasi VNC hanya memakai 8 karakter pertama.
 Gunakan hanya di jaringan lokal atau Tailscale. Jangan membuka port 5910

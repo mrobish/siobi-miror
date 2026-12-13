@@ -42,6 +42,7 @@ import id.mrobis.siobi.miror.ui.AppLockSettingsDialog
 import id.mrobis.siobi.miror.ui.AppLockStore
 import id.mrobis.siobi.miror.ui.AppScreen
 import id.mrobis.siobi.miror.ui.MainViewModel
+import id.mrobis.siobi.miror.ui.screens.FileBrowserScreen
 import id.mrobis.siobi.miror.ui.screens.HostListScreen
 import id.mrobis.siobi.miror.ui.screens.MirrorScreen
 import id.mrobis.siobi.miror.ui.screens.ServerGuideScreen
@@ -219,7 +220,8 @@ private fun SiobiMirorApp(
     }
 
     // Jaga layar tetap menyala HANYA saat layar mirror tampil dan status terhubung
-    val keepScreenOn = screen == AppScreen.MIRROR && connectionState is RfbConnectionState.Connected
+    val keepScreenOn = (screen == AppScreen.MIRROR || screen == AppScreen.FILES) &&
+        connectionState is RfbConnectionState.Connected
     KeepScreenOnEffect(keepScreenOn = keepScreenOn)
 
     when (screen) {
@@ -331,8 +333,24 @@ private fun SiobiMirorApp(
                 onCycleQuality = viewModel::cycleQualityMode,
                 isRecording = isRecording,
                 onToggleRecording = viewModel::toggleRecording,
-                statsFps = statsFps
+                statsFps = statsFps,
+                onOpenFiles = viewModel::openFiles
             )
+        }
+
+        AppScreen.FILES -> {
+            val target = remember(activeHost?.id) { viewModel.fileTransferTarget() }
+            val filesHost = activeHost
+            if (target != null && filesHost != null) {
+                FileBrowserScreen(
+                    hostName = filesHost.name,
+                    address = target.first,
+                    password = target.second,
+                    onClose = viewModel::closeFiles
+                )
+            } else {
+                LaunchedEffect(Unit) { viewModel.closeFiles() }
+            }
         }
     }
 

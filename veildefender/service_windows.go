@@ -141,12 +141,18 @@ var serviceAspect aspectRatio
 var serviceMaxHeight int
 var serviceControl bool
 var serviceCapture string
+var serviceFiles bool
+var serviceFilesRoots []string
+var serviceFilesMaxMB int64
 
-func runService(aspect aspectRatio, maxHeight int, control bool) error {
+func runService(aspect aspectRatio, maxHeight int, control bool, files bool, filesRoots []string, filesMaxMB int64) error {
 	serviceAspect = aspect
 	serviceMaxHeight = maxHeight
 	serviceControl = control
 	serviceCapture = captureMode
+	serviceFiles = files
+	serviceFilesRoots = filesRoots
+	serviceFilesMaxMB = filesMaxMB
 	svcState.stopChan = make(chan struct{})
 	name, err := syscall.UTF16PtrFromString(serviceName)
 	if err != nil {
@@ -402,6 +408,15 @@ func startSessionWorker(session uint32, aspect aspectRatio, maxHeight int, contr
 	}
 	if serviceCapture != "" && serviceCapture != "auto" {
 		workerArgs += " --capture=" + serviceCapture
+	}
+	if serviceFiles {
+		workerArgs += " --files"
+		for _, r := range serviceFilesRoots {
+			workerArgs += fmt.Sprintf(" --files-root=%q", r)
+		}
+		if serviceFilesMaxMB > 0 && serviceFilesMaxMB != 2048 {
+			workerArgs += fmt.Sprintf(" --files-max-mb=%d", serviceFilesMaxMB)
+		}
 	}
 	cmdLine, err := syscall.UTF16FromString(workerArgs)
 	if err != nil {

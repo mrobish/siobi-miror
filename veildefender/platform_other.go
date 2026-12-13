@@ -18,7 +18,7 @@ func loadPasswordConfig() (string, error) {
 	return "", nil
 }
 
-func runService(aspect aspectRatio, maxHeight int, control bool) error {
+func runService(aspect aspectRatio, maxHeight int, control bool, files bool, filesRoots []string, filesMaxMB int64) error {
 	return errors.New("--service (Windows Service): " + errWindowsOnly.Error())
 }
 

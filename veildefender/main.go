@@ -36,7 +36,7 @@ func main() {
 		}
 	case modeService:
 		setupFileLog()
-		if err := runService(opts.aspect, opts.maxHeight, opts.control); err != nil {
+		if err := runService(opts.aspect, opts.maxHeight, opts.control, opts.files, opts.filesRoots, opts.filesMaxMB); err != nil {
 			log.Fatalf("service: %v", err)
 		}
 	case modeSessionWorker:
@@ -53,7 +53,7 @@ func main() {
 			log.Fatalf("session-worker: %v", err)
 		}
 		log.Printf("session worker mulai")
-		if err := runServer(opts.addr, password, opts.aspect, opts.maxHeight, opts.control); err != nil {
+		if err := runServer(opts.addr, password, opts.aspect, opts.maxHeight, opts.control, opts.files, opts.filesRoots, opts.filesMaxMB); err != nil {
 			log.Fatalf("session-worker: %v", err)
 		}
 	default: // modeConsole
@@ -69,7 +69,7 @@ func main() {
 			log.Fatalf("konsol: %v", err)
 		}
 		fmt.Println("Mode konsol. Tekan Ctrl+C untuk berhenti.")
-		if err := runServer(opts.addr, password, opts.aspect, opts.maxHeight, opts.control); err != nil {
+		if err := runServer(opts.addr, password, opts.aspect, opts.maxHeight, opts.control, opts.files, opts.filesRoots, opts.filesMaxMB); err != nil {
 			log.Fatalf("konsol: %v", err)
 		}
 	}
