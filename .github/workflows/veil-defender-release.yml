@@ -1,0 +1,57 @@
+name: Veil Defender Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versi rilis, contoh v0.2.9"
+        required: true
+        default: "v0.2.9"
+  push:
+    tags:
+      - "veil-defender-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Tentukan versi
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ inputs.version }}"
+          } else {
+            $v = "${{ github.ref_name }}" -replace '^veil-defender-', ''
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "tag=veil-defender-$v" >> $env:GITHUB_OUTPUT
+      - name: Tes
+        working-directory: veildefender
+        run: go test ./...
+      - name: Build VeilDefender.exe
+        working-directory: veildefender
+        run: go build -o ../windows/VeilDefender.exe .
+      - name: Kemas zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path paket/VeilDefender/source -Force | Out-Null
+          Copy-Item windows/* paket/VeilDefender/ -Recurse -Force
+          Copy-Item veildefender/* paket/VeilDefender/source/ -Recurse -Force
+          Compress-Archive -Path paket/VeilDefender -DestinationPath VeilDefender-Windows.zip -Force
+      - name: Terbitkan rilis
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.ver.outputs.tag }}" VeilDefender-Windows.zip `
+            --title "Veil Defender ${{ steps.ver.outputs.version }}" `
+            --notes "Pasang atau perbarui dari PowerShell administrator: irm hallo.mrobis.web.id | iex" `
+            --prerelease
