@@ -26,7 +26,8 @@ func testService(t *testing.T) (*fileService, string) {
 
 func TestResolvePathSafety(t *testing.T) {
 	svc, dir := testService(t)
-	if p, err := svc.resolvePath("Dokumen/halo.txt"); err != nil || p != filepath.Join(dir, "halo.txt") {
+	want, _ := filepath.EvalSymlinks(filepath.Join(dir, "halo.txt"))
+	if p, err := svc.resolvePath("Dokumen/halo.txt"); err != nil || p != want {
 		t.Fatalf("path sah gagal: %s %v", p, err)
 	}
 	for _, bad := range []string{
