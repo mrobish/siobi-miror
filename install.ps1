@@ -1,4 +1,4 @@
-# Perbarui Veil Defender ke rilis terbaru dari repo mrobish/siobi-miror.
+﻿# Perbarui Veil Defender ke rilis terbaru dari repo mrobish/siobi-miror.
 # Jalankan lewat satu baris salin-tempel di PowerShell (administrator):
 #   irm raw.githubusercontent.com/mrobish/siobi-miror/main/install.ps1 | iex
 $ErrorActionPreference = 'Stop'
@@ -46,6 +46,13 @@ Tulis-Beres 'Unduhan selesai.'
 Tulis-Langkah '2/3' 'Mengekstrak paket...'
 Expand-Archive -Path (Join-Path $folder 'VeilDefender-Windows.zip') -DestinationPath $folder -Force
 $pemasang = Join-Path $folder 'VeilDefender\pasang-veil-defender.ps1'
+# Selalu pakai pemasang terbaru dari repo, agar perbaikan skrip
+# langsung berlaku tanpa menunggu rilis paket baru.
+try {
+    Invoke-WebRequest 'https://raw.githubusercontent.com/mrobish/siobi-miror/main/windows/pasang-veil-defender.ps1' -OutFile $pemasang
+} catch {
+    Write-Host '    Pemasang terbaru tidak terunduh, memakai bawaan paket.' -ForegroundColor Yellow
+}
 if (-not (Test-Path $pemasang)) {
     Write-Host 'Pemasang tidak ditemukan di dalam paket.' -ForegroundColor Red
     return

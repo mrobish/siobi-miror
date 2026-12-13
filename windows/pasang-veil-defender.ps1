@@ -267,7 +267,7 @@ New-NetFirewallRule -DisplayName $FirewallRule `
     -Program $InstalledExe `
     -Profile Any `
     -RemoteAddress @('LocalSubnet', '100.64.0.0/10') | Out-Null
-Write-Ok "Port $Port hanya untuk jaringan lokal dan Tailscale (profil Private)."
+Write-Ok "Port $Port hanya untuk jaringan lokal dan Tailscale (semua profil: Private dan Public)."
 
 # --- Buat service ---
 Write-Step '5/6' 'Buat Windows Service'
