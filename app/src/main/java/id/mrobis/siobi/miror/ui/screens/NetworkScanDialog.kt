@@ -82,7 +82,15 @@ fun NetworkScanDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "Memindai ${state.scannedCount} / ${state.totalCount} pemeriksaan (alamat × port)...",
+                        text = "Memeriksa ${state.scannedCount} dari ${state.totalCount} pemeriksaan (dua putaran, alamat × port)...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (state.isScanning && state.results.isEmpty() && state.errorMessage == null) {
+                    Text(
+                        text = "Hasil muncul satu per satu begitu ditemukan.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -163,13 +171,13 @@ fun NetworkScanDialog(
                                 )
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "Tidak ada server VNC ditemukan",
+                                        text = "Tidak ditemukan. Pastikan satu wifi dan host menyala.",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                     Text(
-                                        text = "Pastikan server VNC (wayvnc, TightVNC, atau x11vnc) sudah berjalan di port 5900 atau server VNC di port alternatif 5910, firewall mengizinkan LAN, dan router Wi-Fi tidak memisahkan antarperangkat.",
+                                        text = "Server VNC harus berjalan di port 5900 atau 5910, firewall mengizinkan LAN, dan router wifi tidak memisahkan antarperangkat.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
@@ -182,17 +190,18 @@ fun NetworkScanDialog(
         },
         confirmButton = {
             if (state.isScanning) {
-                TextButton(onClick = onCancelScan) {
-                    Text("Batal", maxLines = 1, softWrap = false)
+                TextButton(onClick = onCancelScan, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Berhenti", maxLines = 1, softWrap = false)
                 }
             } else {
-                TextButton(onClick = onRescan) {
+                TextButton(onClick = onRescan, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Pindai Ulang", maxLines = 1, softWrap = false)
                 }
             }
         },
         dismissButton = {
             TextButton(
+                modifier = Modifier.heightIn(min = 48.dp),
                 onClick = {
                     if (state.isScanning) {
                         onCancelScan()
@@ -214,6 +223,7 @@ private fun DiscoveredHostItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,

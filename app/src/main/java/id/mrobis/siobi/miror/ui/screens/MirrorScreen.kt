@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -1421,7 +1422,7 @@ private fun MirrorTopBar(
             ) {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -1454,7 +1455,7 @@ private fun MirrorTopBar(
 
                 IconButton(
                     onClick = onOpenGestureHelp,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
@@ -1465,7 +1466,7 @@ private fun MirrorTopBar(
 
                 IconButton(
                     onClick = onHideTopBar,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ExpandLess,
@@ -1503,7 +1504,7 @@ private fun MirrorTopBar(
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -1539,6 +1540,13 @@ private fun MirrorTopBar(
                         icon = Icons.Rounded.ZoomOutMap
                     )
                 }
+
+                CompactToolbarChip(
+                    label = if (viewOnly) "Lihat" else "Kontrol",
+                    highlighted = viewOnly,
+                    onClick = onToggleViewOnly,
+                    icon = if (viewOnly) Icons.Rounded.Visibility else Icons.Rounded.TouchApp
+                )
 
                 CompactToolbarChip(
                     label = "Penuhi",
@@ -1579,7 +1587,7 @@ private fun MirrorTopBar(
 
                 if (connectionState is RfbConnectionState.Connected || connectionState is RfbConnectionState.Connecting) {
                     CompactToolbarChip(
-                        label = "Putus",
+                        label = "Putuskan",
                         highlighted = false,
                         onClick = onDisconnect,
                         icon = Icons.Rounded.LinkOff
@@ -1934,7 +1942,7 @@ private fun CompactToolbarChip(
         shape = RoundedCornerShape(8.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {

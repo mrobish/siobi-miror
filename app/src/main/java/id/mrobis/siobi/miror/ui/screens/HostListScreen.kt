@@ -383,7 +383,7 @@ private fun ModernHeroBanner() {
             modifier = Modifier
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF073B3A), Color(0xFF0E7490), Color(0xFF22C55E))
+                        listOf(Color(0xFF073B3A), Color(0xFF0E6E7E), Color(0xFF14A3B8))
                     )
                 )
                 .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -522,7 +522,7 @@ private fun EmptyHostsView(
 
             Button(
                 onClick = onScanNetwork,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -533,7 +533,7 @@ private fun EmptyHostsView(
 
             FilledTonalButton(
                 onClick = onAddHost,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -544,7 +544,7 @@ private fun EmptyHostsView(
 
             OutlinedButton(
                 onClick = onOpenGuide,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
@@ -688,7 +688,7 @@ private fun HostCard(
                     ) {
                         IconButton(
                             onClick = onTogglePin,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PushPin,
@@ -703,7 +703,7 @@ private fun HostCard(
                         }
                         IconButton(
                             onClick = onEdit,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
@@ -714,7 +714,7 @@ private fun HostCard(
                         }
                         IconButton(
                             onClick = onDelete,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Delete,
@@ -786,7 +786,7 @@ private fun HostCard(
                     onClick = onWakeAndConnect,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
+                        .height(48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Icon(

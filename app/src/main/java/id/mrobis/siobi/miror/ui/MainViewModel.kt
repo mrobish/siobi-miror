@@ -468,7 +468,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isScanning = true,
                     cidrLabel = plan.cidrLabel,
                     scannedCount = 0,
-                    totalCount = plan.targets.size,
+                    totalCount = plan.targets.size * VncNetworkScanner.SCAN_PORTS.size * 2,
                     results = emptyList(),
                     errorMessage = null,
                     wasCancelled = false
@@ -478,7 +478,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         val finalList = VncNetworkScanner.scanSubnet(
                             plan = plan,
-                            port = VncNetworkScanner.VNC_PORT,
+                            ports = VncNetworkScanner.SCAN_PORTS,
                             timeoutMs = VncNetworkScanner.DEFAULT_TIMEOUT_MS,
                             maxConcurrency = VncNetworkScanner.DEFAULT_CONCURRENCY,
                             onProgress = { scanned, total ->
@@ -503,8 +503,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _scanState.update { cur ->
                             cur.copy(
                                 isScanning = false,
-                                scannedCount = plan.targets.size,
-                                totalCount = plan.targets.size,
+                                scannedCount = cur.totalCount,
+                                totalCount = cur.totalCount,
                                 results = finalList,
                                 wasCancelled = false
                             )

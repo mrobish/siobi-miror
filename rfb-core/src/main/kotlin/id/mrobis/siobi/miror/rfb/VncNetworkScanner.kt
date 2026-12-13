@@ -39,8 +39,8 @@ object VncNetworkScanner {
 
     /** Port yang dipindai secara bawaan: VNC biasa dan port alternatif. */
     val SCAN_PORTS: List<Int> = listOf(VNC_PORT, ALTERNATE_VNC_PORT)
-    const val DEFAULT_TIMEOUT_MS = 400
-    const val DEFAULT_CONCURRENCY = 32
+    const val DEFAULT_TIMEOUT_MS = 900
+    const val DEFAULT_CONCURRENCY = 64
     const val MAX_PREFIX_HOSTS = 254
 
     fun parseIpv4(ip: String): IntArray? {
@@ -202,11 +202,24 @@ object VncNetworkScanner {
         }
     }
 
+
+    /**
+     * Menggabungkan hasil dua putaran pindai tanpa duplikat alamat+port.
+     * Urutan stabil: hasil putaran pertama lebih dulu, lalu temuan baru
+     * putaran kedua sesuai urutan masuknya.
+     */
+    fun mergeDiscoveredHosts(
+        firstRound: List<DiscoveredVncHost>,
+        secondRound: List<DiscoveredVncHost>
+    ): List<DiscoveredVncHost> =
+        (firstRound + secondRound).distinctBy { it.ip to it.port }
+
     /**
      * Memindai seluruh alamat dalam [plan] pada semua [ports] (bawaan 5900 dan 5910)
      * secara paralel dengan batas konkurensi [maxConcurrency] untuk total seluruh
-     * percobaan, sehingga dua port tidak menggandakan beban jaringan. Kemajuan
-     * dilaporkan per percobaan (alamat x port). Dapat dibatalkan kapan saja melalui
+     * percobaan, sehingga dua port tidak menggandakan beban jaringan. Dua putaran: putaran kedua hanya mengulang alamat+port yang belum
+     * menjawab. Kemajuan dilaporkan per percobaan dari total maksimum
+     * dua putaran dan tidak pernah mundur. Dapat dibatalkan kapan saja melalui
      * pembatalan coroutine. Hasil membawa port yang ditemukan pada tiap host.
      */
     suspend fun scanSubnet(
@@ -220,45 +233,62 @@ object VncNetworkScanner {
     ): List<DiscoveredVncHost> {
         val targets = plan.targets
         val scanPorts = ports.distinct().filter { it in 1..65535 }
-        val total = targets.size * scanPorts.size
+        // Dua putaran: total maksimum = 2 x alamat x port. Kemajuan hanya naik;
+        // di akhir dilaporkan penuh walau putaran kedua lebih sedikit.
+        val total = targets.size * scanPorts.size * 2
         onProgress(0, total)
         if (total == 0) return emptyList()
 
         val concurrency = maxConcurrency.coerceIn(1, 64)
         val semaphore = Semaphore(concurrency)
         val scannedCounter = AtomicInteger(0)
+        val reportedKeys = java.util.Collections.synchronizedSet(mutableSetOf<Pair<String, Int>>())
 
-        return coroutineScope {
-            val jobs = targets.flatMap { ip ->
-                scanPorts.map { port ->
-                    async(ioDispatcher) {
-                        semaphore.withPermit {
-                            val found = try {
-                                withContext(ioDispatcher) {
-                                    probeHost(ip = ip, port = port, timeoutMs = timeoutMs)
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
+        suspend fun probeRound(
+            attempts: List<Pair<String, Int>>
+        ): Pair<List<DiscoveredVncHost>, List<Pair<String, Int>>> = coroutineScope {
+            val jobs = attempts.map { (ip, port) ->
+                async(ioDispatcher) {
+                    semaphore.withPermit {
+                        val found = try {
+                            withContext(ioDispatcher) {
+                                probeHost(ip = ip, port = port, timeoutMs = timeoutMs)
                             }
-                            if (found != null) {
-                                onHostFound(found)
-                            }
-                            val done = scannedCounter.incrementAndGet()
-                            onProgress(done, total)
-                            found
+                        } catch (e: CancellationException) {
+                            throw e
                         }
+                        if (found != null && reportedKeys.add(found.ip to found.port)) {
+                            onHostFound(found)
+                        }
+                        val done = scannedCounter.incrementAndGet()
+                        onProgress(done, total)
+                        (ip to port) to found
                     }
                 }
             }
-
-            jobs.awaitAll()
-                .filterNotNull()
-                .sortedWith(
-                    compareBy<DiscoveredVncHost> { host ->
-                        parseIpv4(host.ip)?.let { ipv4ToLong(it) } ?: Long.MAX_VALUE
-                    }.thenBy { it.port }
-                )
+            val outcomes = jobs.awaitAll()
+            val foundHosts = outcomes.mapNotNull { it.second }
+            val unanswered = outcomes.filter { it.second == null }.map { it.first }
+            foundHosts to unanswered
         }
+
+        val firstAttempts = targets.flatMap { ip -> scanPorts.map { port -> ip to port } }
+        val (firstFound, unanswered) = probeRound(firstAttempts)
+        // Putaran kedua hanya mengulang alamat+port yang belum menjawab,
+        // supaya laptop yang lambat menjawab tetap terdeteksi.
+        val (secondFound, _) = if (unanswered.isEmpty()) {
+            emptyList<DiscoveredVncHost>() to unanswered
+        } else {
+            probeRound(unanswered)
+        }
+        onProgress(total, total)
+
+        return mergeDiscoveredHosts(firstFound, secondFound)
+            .sortedWith(
+                compareBy<DiscoveredVncHost> { host ->
+                    parseIpv4(host.ip)?.let { ipv4ToLong(it) } ?: Long.MAX_VALUE
+                }.thenBy { it.port }
+            )
     }
 
     /** Kompatibilitas pemanggil lama yang memindai satu [port] saja. */

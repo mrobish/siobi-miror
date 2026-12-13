@@ -186,10 +186,46 @@ class VncNetworkScannerTest {
             assertEquals(ports, results.map { it.port })
             assertTrue(results.all { it.ip == "127.0.0.1" && it.rfbVersion == RfbVersion(3, 8) })
             assertEquals(ports.toSet(), foundViaCallback.map { it.port }.toSet())
-            // Kemajuan dihitung per percobaan: 1 alamat x 2 port = 2.
-            assertEquals(2 to 2, maxProgress)
+            // Kemajuan dari total maksimum dua putaran: 1 alamat x 2 port x 2 = 4,
+            // dan di akhir dilaporkan penuh.
+            assertEquals(4 to 4, maxProgress)
         } finally {
             servers.forEach { runCatching { it.close() } }
         }
+    }
+
+    @Test
+    fun mergeDiscoveredHostsDeduplicatesSameIpPortKeepsDifferentPortsStableOrder() {
+        val first = listOf(
+            DiscoveredVncHost("192.168.1.10", 5900, RfbVersion(3, 8)),
+            DiscoveredVncHost("192.168.1.11", 5910, RfbVersion(3, 8))
+        )
+        val second = listOf(
+            // Duplikat alamat+port yang sama dari putaran kedua: digabung satu.
+            DiscoveredVncHost("192.168.1.10", 5900, RfbVersion(3, 8)),
+            // Alamat sama port beda: tetap dua entri.
+            DiscoveredVncHost("192.168.1.10", 5910, RfbVersion(3, 8)),
+            // Temuan baru putaran kedua.
+            DiscoveredVncHost("192.168.1.12", 5900, RfbVersion(3, 7))
+        )
+        val merged = VncNetworkScanner.mergeDiscoveredHosts(first, second)
+        assertEquals(
+            listOf(
+                "192.168.1.10" to 5900,
+                "192.168.1.11" to 5910,
+                "192.168.1.10" to 5910,
+                "192.168.1.12" to 5900
+            ),
+            merged.map { it.ip to it.port }
+        )
+        // Putaran kosong tidak mengubah hasil.
+        assertEquals(first, VncNetworkScanner.mergeDiscoveredHosts(first, emptyList()))
+        assertEquals(second, VncNetworkScanner.mergeDiscoveredHosts(emptyList(), second))
+    }
+
+    @Test
+    fun scanDefaultsUseLongerTimeoutAndHigherConcurrency() {
+        assertEquals(900, VncNetworkScanner.DEFAULT_TIMEOUT_MS)
+        assertEquals(64, VncNetworkScanner.DEFAULT_CONCURRENCY)
     }
 }

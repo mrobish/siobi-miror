@@ -5,6 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -161,6 +164,11 @@ fun FileBrowserScreen(
             }
         }
         HorizontalDivider()
+        BreadcrumbRow(
+            path = state.path,
+            enabled = state.connected && !state.busy && !state.loading,
+            onNavigate = { viewModel.navigateToPath(it) }
+        )
 
         when {
             state.connecting -> {
@@ -205,7 +213,8 @@ fun FileBrowserScreen(
                 ) {
                     OutlinedButton(
                         onClick = { viewModel.up() },
-                        enabled = !state.isAtRoot && !state.busy && !state.loading
+                        enabled = !state.isAtRoot && !state.busy && !state.loading,
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ArrowUpward,
@@ -216,7 +225,8 @@ fun FileBrowserScreen(
                     }
                     Button(
                         onClick = { uploadLauncher.launch(arrayOf("*/*")) },
-                        enabled = !state.isAtRoot && !state.busy && !state.loading
+                        enabled = !state.isAtRoot && !state.busy && !state.loading,
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Upload,
@@ -227,7 +237,8 @@ fun FileBrowserScreen(
                     }
                     OutlinedButton(
                         onClick = { showMkdirDialog = true },
-                        enabled = !state.isAtRoot && !state.busy && !state.loading
+                        enabled = !state.isAtRoot && !state.busy && !state.loading,
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CreateNewFolder,
@@ -393,9 +404,9 @@ fun FileBrowserScreen(
             text = {
                 Text(
                     if (target.isDir) {
-                        "Folder \"${target.name}\" akan dihapus dari server. Hanya folder kosong yang bisa dihapus."
+                        "Folder \"${target.name}\" akan dihapus dari server dan tidak bisa dibatalkan. Hanya folder kosong yang bisa dihapus."
                     } else {
-                        "Berkas \"${target.name}\" akan dihapus dari server."
+                        "Berkas \"${target.name}\" akan dihapus dari server dan tidak bisa dibatalkan."
                     }
                 )
             },
@@ -433,6 +444,49 @@ fun FileBrowserScreen(
 }
 
 @Composable
+private fun BreadcrumbRow(
+    path: String,
+    enabled: Boolean,
+    onNavigate: (String) -> Unit
+) {
+    val segments = path.split('/').filter { it.isNotEmpty() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(
+            onClick = { onNavigate("") },
+            enabled = enabled && segments.isNotEmpty(),
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text(
+                text = "Folder utama",
+                fontWeight = if (segments.isEmpty()) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1, softWrap = false
+            )
+        }
+        segments.forEachIndexed { index, segment ->
+            Text(text = "›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val targetPath = segments.take(index + 1).joinToString("/")
+            TextButton(
+                onClick = { onNavigate(targetPath) },
+                enabled = enabled && index < segments.lastIndex,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = segment,
+                    fontWeight = if (index == segments.lastIndex) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1, softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun FileEntryRow(
     entry: RemoteEntry,
     showDelete: Boolean,
@@ -444,6 +498,7 @@ private fun FileEntryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(enabled = enabled && entry.isDir, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically

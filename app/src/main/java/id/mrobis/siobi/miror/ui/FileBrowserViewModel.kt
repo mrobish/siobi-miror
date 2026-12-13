@@ -131,6 +131,12 @@ class FileBrowserViewModel(application: Application) : AndroidViewModel(applicat
         loadPath(joinPath(_state.value.path, entry.name))
     }
 
+    /** Lompat ke jalur breadcrumb ("" = folder utama). */
+    fun navigateToPath(path: String) {
+        if (path == _state.value.path) return
+        loadPath(path)
+    }
+
     fun up() {
         val path = _state.value.path
         if (path.isEmpty()) return
